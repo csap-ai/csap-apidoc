@@ -435,6 +435,42 @@ class MultiEnvIT extends AbstractIT {
         assertEquals(400, bad.status());
     }
 
+    @Test
+    void envDiffAndPromotionFollowFineGrainedPermissions() {
+        Api admin = admin();
+        long project = newProject(admin, false);
+        String svc = newService(admin, project);
+        publishIn(admin, project, "dev", svc, "Open", rules("open"));
+        publishIn(admin, project, "dev", svc, "Secret", rules("secret"));
+        publishIn(admin, project, "dev", svc, "Locked", rules("locked"));
+        U dev = newUser(admin, "MEMBER");
+        member(admin, project, dev, "DEVELOPER");
+        for (Map<String, Object> mark : List.<Map<String, Object>>of(Map.of("apiKey", "Secret", "minRole", "MAINTAINER"),
+                Map.of("apiKey", "Locked", "rulesLocked", true))) {
+            assertEquals(200, admin.put("/api/v1/services/" + svc + "/permissions/api", mark).status());
+        }
+
+        Api.Resp diff = dev.api().get("/api/v1/envs/diff?from=dev&to=test&service=" + svc);
+        assertEquals(200, diff.status(), diff.text());
+        assertTrue(diff.text().contains("Open") && !diff.text().contains("Secret"), diff.text());
+        assertEquals(404, dev.api().get("/api/v1/envs/diff/item?from=dev&to=test&service=" + svc + "&key=Secret").status());
+
+        // 锁定的规则:整批(不指定条目)推广时开发被拒
+        Map<String, Object> body = Map.of("projectId", project, "from", "dev", "to", "test", "title", "x");
+        assertEquals(403, dev.api().post("/api/v1/promotions", body).status());
+        // 只推可改的那条;看不到的条目不会被带上
+        Api.Resp one = dev.api().post("/api/v1/promotions", Map.of("projectId", project, "from", "dev", "to", "test", "title", "x",
+                "items", List.of(Map.of("service", svc, "ruleKey", "Open"))));
+        assertEquals(200, one.status(), one.text());
+        assertTrue(!one.text().contains("Secret") && !one.text().contains("Locked"), one.text());
+
+        // 不可见服务:差异和推广都当它不存在
+        assertEquals(200, admin.put("/api/v1/services/" + svc + "/permissions/members/" + dev.id(), Map.of("role", "NONE")).status());
+        assertEquals(404, dev.api().get("/api/v1/envs/diff?from=dev&to=test&service=" + svc).status());
+        assertTrue(!dev.api().get("/api/v1/envs/diff?from=dev&to=test&projectId=" + project).text().contains(svc));
+        assertEquals(400, dev.api().post("/api/v1/promotions", body).status());
+    }
+
     // ---------- 服务侧修改与 MCP 审计按环境 ----------
 
     @Test
