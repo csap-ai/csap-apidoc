@@ -15,9 +15,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import ai.csap.apidoc.team.docs.DocsService;
 import ai.csap.apidoc.team.metrics.Hist;
 import ai.csap.apidoc.team.metrics.MetricsAlerts;
 import ai.csap.apidoc.team.metrics.MetricsService;
+import ai.csap.apidoc.team.service.ServiceService;
+import ai.csap.apidoc.team.common.Json;
 import ai.csap.apidoc.team.support.AbstractIT;
 import ai.csap.apidoc.team.support.Api;
 import ai.csap.apidoc.team.support.LocalHttp;
@@ -41,6 +44,10 @@ public abstract class MetricsTests extends AbstractIT {
     MetricsService metrics;
     @Autowired
     MetricsAlerts alerts;
+    @Autowired
+    DocsService docs;
+    @Autowired
+    ServiceService services;
 
     private String registerToken(Api admin, Long project) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -166,6 +173,105 @@ public abstract class MetricsTests extends AbstractIT {
         assertFalse(stranger.api().get("/api/v1/metrics/rules").text().contains("\"projectId\":" + project + ","));
         assertEquals(400, admin.post("/api/v1/metrics/rules", Map.of("name", "x", "metric", "ERROR_RATE", "threshold", 101)).status());
         assertEquals(200, viewer.api().delete("/api/v1/metrics/rules/" + created.json().get("id").asLong()).status());
+    }
+
+    private static Api.Resp ok(Api.Resp r) {
+        assertEquals(200, r.status(), r.text());
+        return r;
+    }
+
+    private static Map<String, Object> docMethod(String key, String path) {
+        return Map.of("key", key, "name", key, "value", key, "paths", List.of(path), "methods", List.of("GET"));
+    }
+
+    private static List<String> paths(JsonNode array) {
+        List<String> out = new ArrayList<>();
+        array.forEach(n -> out.add(n.get("path").asText()));
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    @Test
+    void serviceRolesAndSensitiveEndpointsApply() throws Exception {
+        Api admin = admin();
+        long project = newProject(admin, false);
+        U maintainer = newUser(admin, "MEMBER");
+        U developer = newUser(admin, "MEMBER");
+        member(admin, project, maintainer, "MAINTAINER");
+        member(admin, project, developer, "DEVELOPER");
+        try (LocalHttp doc = new LocalHttp(); LocalHttp hook = new LocalHttp()) {
+            doc.handler = r -> new LocalHttp.Res(200, Json.write(Map.of("data", Map.of("apiList", List.of(Map.of(
+                    "name", "ex.Orders", "path", List.of("/api"),
+                    "methodList", List.of(docMethod("ex.Orders.get", "/orders/{id}"), docMethod("ex.Orders.secret", "/secret/{id}"))))))));
+            hook.handler = r -> new LocalHttp.Res(200, "{}");
+            String service = unique("perm-metrics");
+            ok(admin.post("/api/v1/services", Map.of("service", service, "baseUrl", doc.url(), "projectId", project)));
+            assertTrue(docs.refresh(services.envRow(service, "default")));
+            ok(admin.put("/api/v1/services/" + service + "/permissions/api",
+                    Map.of("apiKey", "ex.Orders.secret", "minRole", "MAINTAINER", "rulesLocked", false)));
+            ok(admin.post("/api/v1/webhooks", Map.of("projectId", project, "name", "监控", "kind", "GENERIC",
+                    "url", hook.url(), "events", List.of("metrics.alert"))));
+
+            long[] ten = new long[10];
+            java.util.Arrays.fill(ten, 1000L);
+            long[] five = new long[5];
+            java.util.Arrays.fill(five, 9000L);
+            // 敏感接口的路径变量名和文档里不一样,一样要认出来
+            accepted(Api.bearer(port, registerToken(admin, project)).post("/api/open/v1/metrics", report(service, minuteAgo(2),
+                    endpoint("GET", "/api/orders/{id}", 0, 10, ten), endpoint("GET", "/api/secret/{secretId}", 0, 5, five))), 2, 0);
+
+            String qs = "service=" + service;
+            assertEquals(15, query(maintainer.api(), qs).at("/total/count").asLong());
+            JsonNode seen = query(developer.api(), qs);
+            assertEquals(10, seen.at("/total/count").asLong(), seen.toString());
+            assertEquals(List.of("/api/orders/{id}"), paths(seen.get("endpoints")));
+            assertEquals(10, seen.get("series").get(0).get("count").asLong());
+            assertEquals(0, query(developer.api(), qs + "&method=GET&path=" + java.net.URLEncoder.encode("/api/secret/{secretId}", java.nio.charset.StandardCharsets.UTF_8)).at("/total/count").asLong());
+
+            long rule = ok(admin.post("/api/v1/metrics/rules", Map.of("name", "perm-rule", "projectId", project, "service", service,
+                    "metric", "ERROR_RATE", "threshold", 1, "minRequests", 1))).json().get("id").asLong();
+            alerts.evaluate(System.currentTimeMillis());
+            String firing = "/api/v1/metrics/alerts";
+            assertEquals(List.of("/api/orders/{id}", "/api/secret/{secretId}"), paths(ok(maintainer.api().get(firing)).json()));
+            assertEquals(List.of("/api/orders/{id}"), paths(ok(developer.api().get(firing)).json()));
+
+            long end = System.currentTimeMillis() + 10_000;
+            while (hook.requests.isEmpty() && System.currentTimeMillis() < end) {
+                Thread.sleep(50);
+            }
+            assertEquals(1, hook.requests.size());
+            String sent = hook.requests.get(0).body();
+            assertFalse(sent.contains("secret"), sent);
+            assertEquals(1, Json.read(sent).at("/alert/sensitiveEndpoints").asInt(), sent);
+            assertTrue(Json.read(sent).get("text").asText().contains("(敏感接口)1 个"), sent);
+
+            // 服务级覆盖:不可见的人看不到数据、告警和规则,改规则按不存在处理
+            override(admin, service, developer, "NONE");
+            assertEquals(0, query(developer.api(), qs).at("/total/count").asLong());
+            assertEquals(0, ok(developer.api().get(firing)).json().size());
+            assertFalse(ok(developer.api().get("/api/v1/metrics/rules")).text().contains(service));
+            assertEquals(404, developer.api().delete("/api/v1/metrics/rules/" + rule).status());
+
+            // 覆盖成维护者的开发可以改这个服务的规则,但建不了整个项目的规则
+            override(admin, service, developer, "MAINTAINER");
+            ok(developer.api().patch("/api/v1/metrics/rules/" + rule, Map.of("threshold", 2)));
+            assertEquals(403, developer.api().post("/api/v1/metrics/rules",
+                    Map.of("name", "p", "projectId", project, "metric", "P95", "threshold", 1)).status());
+            // 改规则的目标也要有权限:不能把服务规则放宽成项目规则
+            Map<String, Object> widen = new LinkedHashMap<>();
+            widen.put("service", null);
+            assertEquals(403, developer.api().patch("/api/v1/metrics/rules/" + rule, widen).status());
+
+            // 在这个服务上被降级的维护者改不了它的规则
+            override(admin, service, maintainer, "DEVELOPER");
+            assertEquals(403, maintainer.api().patch("/api/v1/metrics/rules/" + rule, Map.of("threshold", 3)).status());
+            assertEquals(403, maintainer.api().delete("/api/v1/metrics/rules/" + rule).status());
+            ok(admin.delete("/api/v1/metrics/rules/" + rule));
+        }
+    }
+
+    private static Api.Resp override(Api api, String service, U user, String role) {
+        return ok(api.put("/api/v1/services/" + service + "/permissions/members/" + user.id(), Map.of("role", role)));
     }
 
     @Test

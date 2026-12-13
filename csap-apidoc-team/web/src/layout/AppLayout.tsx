@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Spin, Button, Dropdown, Layout, Menu, Space, Tooltip } from 'antd';
 import { AuditOutlined, BulbFilled, BulbOutlined, FileTextOutlined, FormOutlined, SettingOutlined, UserOutlined, ApiOutlined, SwapOutlined, HistoryOutlined, LineChartOutlined } from '@ant-design/icons';
 import { useAuth } from '@/auth/AuthContext';
-import { canManageProject, canViewAudit } from '@/auth/permissions';
+import { canManagePermissions, canViewAudit } from '@/auth/permissions';
 import { useThemeMode } from '@/theme';
 import { EnvProvider, useEnv } from '@/env/EnvContext';
 import EnvSwitcher, { EnvBanner } from '@/components/EnvSwitcher';
@@ -35,7 +35,7 @@ function Shell() {
     { key: '/monitor', icon: <LineChartOutlined />, label: <Link to="/monitor">{t('nav.monitor')}</Link> },
     ...(multi ? [{ key: '/envs', icon: <SwapOutlined />, label: <Link to="/envs">{t('nav.envs')}</Link> }] : []),
     ...(canViewAudit(me) ? [{ key: '/audit', icon: <AuditOutlined />, label: <Link to="/audit">{t('nav.audit')}</Link> }] : []),
-    ...(canManageProject(me) ? [{ key: '/admin', icon: <SettingOutlined />, label: <Link to="/admin">{t('nav.admin')}</Link> }] : []),
+    ...(canManagePermissions(me) ? [{ key: '/admin', icon: <SettingOutlined />, label: <Link to="/admin">{t('nav.admin')}</Link> }] : []),
   ];
   const selected = '/' + (loc.pathname.split('/')[1] || 'docs');
 
@@ -57,7 +57,7 @@ function Shell() {
             <Dropdown
               menu={{
                 items: [
-                  { key: 'pwd', label: t('nav.password'), onClick: () => navigate('/password') },
+                  ...(me?.hasPassword === false ? [] : [{ key: 'pwd', label: t('nav.password'), onClick: () => navigate('/password') }]),
                   { key: 'out', label: t('nav.logout'), onClick: () => void logout() },
                 ],
               }}

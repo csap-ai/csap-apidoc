@@ -56,7 +56,9 @@ public class ProjectController {
         if (m == null) {
             return null;
         }
-        m.put("serviceCount", db.count("SELECT COUNT(*) FROM csap_team_project_service WHERE project_id = ?", id));
+        ai.csap.apidoc.team.perm.Scope scope = access.scope(viewer);
+        m.put("serviceCount", db.query("SELECT service FROM csap_team_project_service WHERE project_id = ?",
+                (rs, i) -> rs.getString(1), id).stream().filter(s -> scope.admin() || scope.canView(s)).count());
         m.put("memberCount", db.count("SELECT COUNT(*) FROM csap_team_member WHERE project_id = ?", id));
         Role r = access.roleIn(viewer, id);
         m.put("myRole", r == null ? null : r.name());

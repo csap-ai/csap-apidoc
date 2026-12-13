@@ -4,7 +4,7 @@ import { Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Selec
 import { metricsApi, projectApi, serviceApi } from '@/api/endpoints';
 import type { MetricAlert, MetricKind, MetricRule, MetricRuleInput } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
-import { canManageProject, isAdmin } from '@/auth/permissions';
+import { canManagePermissions, canManageProject, isAdmin, isServiceMaintainer } from '@/auth/permissions';
 import { useEnv } from '@/env/EnvContext';
 import { useLoad } from '@/utils/useLoad';
 import { showError } from '@/utils/errors';
@@ -28,7 +28,14 @@ export default function Alerts() {
   const metric = Form.useWatch('metric', form);
 
   const projectName = (id: number | null) => (id == null ? t('monitor.rule.allProjects') : projects.data?.find((p) => p.id === id)?.name ?? String(id));
-  const mine = (projects.data ?? []).filter((p) => canManageProject(me, p.id));
+  // 指定了服务的规则按服务上的有效角色,不指定服务的按项目角色
+  const managedServices = (services.data ?? []).filter((s) => isServiceMaintainer(me, s));
+  const mine = (projects.data ?? []).filter((p) => canManageProject(me, p.id) || managedServices.some((s) => s.projectId === p.id));
+  const canManageRule = (r: MetricRule) => {
+    if (r.projectId == null) return isAdmin(me);
+    if (!r.service) return canManageProject(me, r.projectId);
+    return isServiceMaintainer(me, services.data?.find((s) => s.service === r.service));
+  };
 
   const open = (r: MetricRule | 'new') => {
     setEditing(r);
@@ -71,7 +78,7 @@ export default function Alerts() {
         />
       </Card>
       <Card size="small" title={t('monitor.rules')}
-        extra={canManageProject(me) && <Button type="primary" size="small" onClick={() => open('new')}>{t('monitor.newRule')}</Button>}>
+        extra={canManagePermissions(me) && <Button type="primary" size="small" onClick={() => open('new')}>{t('monitor.newRule')}</Button>}>
         <Table<MetricRule>
           size="small"
           rowKey="id"
@@ -87,10 +94,10 @@ export default function Alerts() {
             { title: t('monitor.rule.window'), dataIndex: 'windowMinutes', width: 130 },
             { title: t('monitor.rule.minRequests'), dataIndex: 'minRequests', width: 110 },
             { title: t('common.enabled'), dataIndex: 'enabled', width: 80, render: (en: boolean, r) => (
-              <Switch size="small" checked={en} disabled={r.projectId == null ? !isAdmin(me) : !canManageProject(me, r.projectId)}
+              <Switch size="small" checked={en} disabled={!canManageRule(r)}
                 onChange={async (v) => { try { await metricsApi.updateRule(r.id, { enabled: v }); void rules.reload(); void firing.reload(); } catch (e) { showError(e); } }} />
             ) },
-            { title: t('common.operation'), width: 120, render: (_, r) => ((r.projectId == null ? isAdmin(me) : canManageProject(me, r.projectId)) ? (
+            { title: t('common.operation'), width: 120, render: (_, r) => (canManageRule(r) ? (
               <Space size="small">
                 <a onClick={() => open(r)}>{t('common.edit')}</a>
                 <Popconfirm title={t('common.confirmDelete')} okText={t('common.ok')} cancelText={t('common.cancel')}
@@ -110,9 +117,10 @@ export default function Alerts() {
             <Select allowClear={isAdmin(me)} placeholder={t('monitor.rule.allProjects')} onChange={() => form.setFieldValue('service', null)}
               options={mine.map((p) => ({ value: p.id, label: p.name }))} />
           </Form.Item>
-          <Form.Item name="service" label={t('common.service')}>
+          <Form.Item name="service" label={t('common.service')}
+            rules={[{ required: projectId != null && !canManageProject(me, projectId), message: t('common.required') }]}>
             <Select allowClear showSearch placeholder={t('monitor.rule.allServices')}
-              options={(services.data ?? []).filter((s) => projectId == null || s.projectId === projectId).map((s) => ({ value: s.service, label: s.service }))} />
+              options={managedServices.filter((s) => projectId == null || s.projectId === projectId).map((s) => ({ value: s.service, label: s.service }))} />
           </Form.Item>
           {multi && (
             <Form.Item name="env" label={t('monitor.rule.env')}>

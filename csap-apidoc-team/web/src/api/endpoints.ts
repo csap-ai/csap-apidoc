@@ -13,7 +13,11 @@ export const setupApi = {
 
 export const authApi = {
   login: (b: { username: string; password: string }) => post<T.Me>('/auth/login', b, true),
-  logout: () => post<void>('/auth/logout'),
+  /** SSO 会话且提供方支持时返回 logoutUrl,要跳过去一起退出 */
+  logout: () => post<{ logoutUrl?: string } | undefined>('/auth/logout'),
+  methods: () => request<T.AuthMethods>('/auth/methods', { silent: true }),
+  /** 整页跳转,不走 fetch */
+  oidcStartUrl: (provider: string, returnTo: string) => url(`/auth/oidc/${encodeURIComponent(provider)}/start`, { returnTo }),
   me: () => request<T.Me>('/auth/me', { silent: true }),
   password: (b: { oldPassword: string; newPassword: string }) => post<void>('/auth/password', b),
 };
@@ -59,6 +63,14 @@ export const serviceApi = {
     request<T.ServiceInfo>(`/services/${encodeURIComponent(service)}`, { method: 'PATCH', body: b, query: { env } }),
   /** 带 env:只删该环境的地址和实例;不带:删整个服务 */
   remove: (service: string, env?: string) => request<void>(`/services/${encodeURIComponent(service)}`, { method: 'DELETE', query: { env } }),
+};
+
+export const permissionApi = {
+  get: (service: string) => request<T.ServicePermissions>(`/services/${encodeURIComponent(service)}/permissions`),
+  setMember: (service: string, userId: number, role: T.ServiceRoleOverride | null) =>
+    request<void>(`/services/${encodeURIComponent(service)}/permissions/members/${userId}`, { method: 'PUT', body: { role } }),
+  setApi: (service: string, b: { apiKey: string; minRole: T.ApiMinRole | null; rulesLocked: boolean }) =>
+    request<void>(`/services/${encodeURIComponent(service)}/permissions/api`, { method: 'PUT', body: b }),
 };
 
 export const docApi = {

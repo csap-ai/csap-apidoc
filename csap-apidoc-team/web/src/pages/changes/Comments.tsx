@@ -5,7 +5,7 @@ import { message } from '@/utils/notify';
 import { commentApi } from '@/api/endpoints';
 import type { Change, Comment } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
-import { canManageProject, canWrite } from '@/auth/permissions';
+import { canManageProject, canWriteChange } from '@/auth/permissions';
 import { useLoad } from '@/utils/useLoad';
 import { fmtTime } from '@/utils/format';
 import { showError } from '@/utils/errors';
@@ -20,7 +20,7 @@ export default function Comments({ change, onChanged }: { change: Change; onChan
   const [itemId, setItemId] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
-  const canPost = canWrite(me, change.projectId); // 管理员 / 维护者 / 开发;只读不能发
+  const canPost = canWriteChange(me, change); // 管理员 / 维护者 / 开发;只读不能发
   const moderator = canManageProject(me, change.projectId); // 管理员和该项目维护者可以删任何评论
   const itemLabel = (id: number | null) => {
     const i = change.items.find((x) => x.id === id);

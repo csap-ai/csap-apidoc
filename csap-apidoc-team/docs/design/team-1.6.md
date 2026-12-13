@@ -137,6 +137,173 @@ csap:
       keep-per-service: 200   # 每个环境、每个服务保留的快照数
 ```
 
+## 2. 细粒度权限(T2)
+
+在 1.0 的项目角色(只读 VIEWER / 开发 DEVELOPER / 维护者 MAINTAINER)和管理员之上,加三件事:**服务级角色覆盖**、**接口级敏感标记**、**规则锁定**。不做字段级。服务侧(Java / Go)不需要改动。
+
+### 2.1 有效角色(服务级覆盖)
+
+`有效角色(用户, 服务)` 按顺序判断:
+
+1. 管理员 → MAINTAINER,覆盖和敏感标记对管理员无效;
+2. 服务未分配项目 → 无(只有管理员能看);
+3. 不是服务当前所属项目的成员 → 无;
+4. 有覆盖 → 覆盖值(`VIEWER` / `DEVELOPER` / `MAINTAINER` / `NONE`,`NONE` = 不可见);
+5. 否则 → 项目角色。
+
+覆盖可以比项目角色高,也可以低。覆盖按 (服务, 用户) 保存:用户移出项目后保留但不生效,加回来继续生效;服务换项目、删除后同样保留(避免删除再注册就解除限制)。
+
+原来所有"按项目角色判断"的服务级操作改按有效角色判断:
+
+| 能力 | 需要的有效角色 |
+|---|---|
+| 看服务、文档、规则、历史、差异、发布记录、编辑状态 | VIEWER |
+| 建 / 改 / 提交 / 同步修改单、回滚、推广、发评论、上报编辑状态 | DEVELOPER(涉及的**每个**服务) |
+| 审批、删别人的评论、撤回别人的修改单 | MAINTAINER(涉及的每个服务;仍不能审批自己提交的) |
+| 改服务地址、归属、删除服务、忽略清单、敏感标记与锁定 | MAINTAINER |
+| 改角色覆盖 | 项目角色是 MAINTAINER **且**对该服务的有效角色是 MAINTAINER |
+| 查审计 / MCP 调用 | DEVELOPER |
+| 导出审计 / MCP 调用 | MAINTAINER |
+
+在某个服务上被限制的维护者因此改不了该服务的任何权限,不能自行解除。Webhook、项目成员、项目设置仍按项目角色。
+
+### 2.2 敏感接口与规则锁定
+
+接口用文档里方法的 `key`(与规则键 `ruleKey` 相同,`类全名.方法名`)标识,按 (服务, 接口) 设置,所有环境通用:
+
+- `minRole`:`DEVELOPER` 或 `MAINTAINER`;有效角色低于它的人**看不到**这个接口。不设 = 不敏感。
+- `rulesLocked`:只有有效角色为 MAINTAINER 的人(和管理员)能新建、修改、提交、回滚、推广这条规则。开放接口令牌只有在创建者是管理员时才能改锁定的规则。
+- 设置时记录该接口的 HTTP 方法和路径,之后每次拉到文档时追加新出现的路径;文档过滤和 MCP 审计过滤按 `key` **或** 方法+路径匹配(类改名后仍然生效于文档)。
+
+因为 `minRole` 最高是 MAINTAINER,维护者看得到所有自己可见服务里的接口。
+
+### 2.3 过滤范围
+
+看不到的服务和接口,按"不存在"处理(单个资源返回 `NOT_FOUND`,列表里不出现,计数不包含):
+
+| 位置 | 处理 |
+|---|---|
+| `GET /services`、项目的服务数 | 只含可见服务;每项多 `myRole` |
+| `GET /docs/search` | 过滤服务和接口后再取前 100 条 |
+| `GET /docs/{service}` | 从 `apiList` / `globalApiList` 里去掉看不到的方法,清空的控制器一并去掉;敏感 / 锁定的方法多 `teamMinRole`、`teamRulesLocked` |
+| `GET /rules/{service}`、`/item`、`/history`、`/diff` | 过滤规则键;列表项多 `minRole`、`rulesLocked` |
+| 修改单列表、详情、评论 | 只要有**一条**看不到的规则,整张修改单按不存在处理(标题、原因、评论都可能提到它);"同一规则的其它修改单"提示同样过滤 |
+| `GET /envs/diff`、`/diff/item`、推广 | 只含可见服务和接口。推广"全部差异"时跳过看不到的;包含锁定且无权修改的规则时报错并列出 |
+| 发布记录列表、详情、快照下载 | 去掉看不到接口的差异和快照内容,级别计数按过滤后重算;过滤后没有差异的记录不出现 |
+| `GET /services/{service}/diff-ignore` | 该服务有自己看不到的接口时返回 `FORBIDDEN`(清单里可能写着接口名) |
+| 审计列表、详情、导出 | 去掉不够角色的服务、看不到的规则键、不可见修改单的记录,以及(有看不到接口时)该服务的忽略清单修改记录 |
+| MCP 调用列表、导出 | 去掉不够角色的服务;敏感接口按记录的方法+路径匹配 `target` 去掉;没记录到路径时,整个服务的 MCP 记录对看不到它的人隐藏 |
+| 编辑中提示 | 过滤规则键 |
+| 接口监控 | 见 [4.5](#45-权限与审计) |
+
+Webhook 是项目级集成,不按接收人过滤,但**敏感接口**的内容统一打码:`items[].ruleKey` 和 `text` 里的规则键换成 `(敏感接口)`,`docs.breaking` 里这些接口的差异只计数、不列内容。
+
+限制:全局枚举列表(`docEnumList` / `enumList`)不过滤;服务自己的文档页、DevTools 和直接写库不归团队版控制;已删除服务的敏感规则历史只有管理员能看。
+
+### 2.4 接口(控制台 `/api/v1`)
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/services/{service}/permissions` | `{"service","projectId","canManageMembers","members":[{"userId","username","displayName","projectRole","override","effectiveRole"}],"apis":[{"apiKey","title","methods","paths","minRole","rulesLocked","updatedBy","updatedAt","inDoc"}]}`。`apis` = 文档里的接口 ∪ 已设置过的。需要有效 MAINTAINER |
+| PUT | `/services/{service}/permissions/members/{userId}` | `{"role": "VIEWER"\|"DEVELOPER"\|"MAINTAINER"\|"NONE"\|null}`,null = 取消覆盖。目标必须是项目成员且不是管理员 |
+| PUT | `/services/{service}/permissions/api` | `{"apiKey","minRole": "DEVELOPER"\|"MAINTAINER"\|null,"rulesLocked": bool}`,两项都为空即删除设置 |
+
+### 2.5 表结构(仍是 schema 版本 3)
+
+| 表 | 列 |
+|---|---|
+| `csap_team_service_role` | `service` VARCHAR(128), `user_id` BIGINT, `role` VARCHAR(16), `updated_by` VARCHAR(128), `updated_at` BIGINT;PK (`service`,`user_id`) |
+| `csap_team_api_acl` | `service` VARCHAR(128), `api_key` VARCHAR(512), `min_role` VARCHAR(16) 可空, `rules_locked` SMALLINT, `methods` VARCHAR(255) 可空, `paths`(大文本,可空), `updated_by` VARCHAR(128), `updated_at` BIGINT;PK (`service`,`api_key`) |
+
+已经是版本 3 但缺这些表的库(1.6 开发期间建的),启动时补执行 `upgrade/3`(脚本可重复执行)。
+
+### 2.6 审计
+
+| action | 内容 |
+|---|---|
+| `permission.service_role` | 带项目、服务;`before_value` / `after_value` 为改前改后的覆盖值,`reason` 为用户名 |
+| `permission.api` | 带项目、服务、规则键;`before_value` / `after_value` 为 `{"minRole","rulesLocked"}` |
+
+## 3. SSO 登录(T3)
+
+标准 OIDC 授权码流程 + PKCE(S256)。提供方只在配置文件里定义(client secret 不进库、不出现在接口和日志里)。不做 LDAP。
+
+### 3.1 配置
+
+```yaml
+csap:
+  team:
+    public-url: https://team.example.com   # 配了 OIDC 时必填,回调地址由它拼出
+    auth:
+      local-login: true                    # false = 关闭本地密码登录
+      emergency-admins: []                 # 关闭本地登录后仍可用密码登录的管理员用户名;空 = 任何管理员
+      oidc:
+        max-session-hours: 12              # SSO 会话最长时间,到点必须重新走提供方
+        providers:
+          - id: keycloak                   # [a-z0-9-]{1,32},写进回调地址和账号绑定,定了不要改
+            name: 公司账号                  # 登录按钮文字
+            issuer: https://sso.example.com/realms/acme
+            client-id: csap-team
+            client-secret: ${OIDC_SECRET:} # 空 = 公共客户端(仅 PKCE)
+            scopes: [openid, profile, email]
+            username-claim: preferred_username
+            display-name-claim: name
+            groups-claim: groups
+            auto-create: true              # 首次登录自动建账号
+            link-by-username: false        # true:同名的本地非管理员账号直接绑定
+            allowed-groups: []             # 非空 = 只有这些组能登录
+            admin-groups: []               # 这些组的人是管理员
+            mappings:
+              - { group: order-dev, project: 订单, role: DEVELOPER }
+```
+
+回调地址:`{public-url}/api/v1/auth/oidc/{id}/callback`。授权、令牌、密钥、登出端点从 `{issuer}/.well-known/openid-configuration` 读取。
+
+### 3.2 流程与校验
+
+1. `GET /auth/oidc/{id}/start?returnTo=/path`:生成 `state`、`nonce`、`code_verifier`(内存保存 10 分钟,单实例),写 `CSAP_TEAM_OIDC` Cookie(HttpOnly、SameSite=Lax)绑定浏览器,302 到授权端点。`returnTo` 只接受站内路径。
+2. 回调:校验 `state` 与 Cookie,一次性使用;用 code + `code_verifier` 换令牌;校验 ID Token 的签名(JWKS,只接受 RS256/384/512、ES256/384/512)、`iss`、`aud`(多个时还要 `azp`)、`exp`、`nonce`。ID Token 里没有用户名或组时再读 userinfo(`sub` 必须一致)。
+3. 成功后签发和本地登录相同的会话 Cookie,跳 `returnTo`;失败跳 `/login?ssoError=<code>`,原因记审计,不把提供方的原文带给浏览器。`state` 校验不过的只记日志不记审计(这种请求免登录就能构造,避免刷审计链)。
+
+`ssoError`:`state`(过期或重复)、`provider`(提供方报错或不可达)、`token`(ID Token 校验失败)、`denied`(不在 allowed-groups)、`no_account`(auto-create=false)、`disabled`(账号停用)。
+
+### 3.3 账号与权限映射
+
+- 账号按 (提供方 id, `sub`) 绑定。第一次登录:`link-by-username` 且存在同名**非管理员**账号时绑定它;否则 `auto-create` 时建新账号(用户名取 `username-claim`,去掉不允许的字符,重名加 `-2`、`-3`)。SSO 建的账号没有可用密码。
+- **每次**登录按组同步:
+  - `mappings` 命中的项目按最高角色加入或更新;组没了就移出。只动 SSO 自己加的成员关系;管理员在控制台手工改过的,以手工为准,之后不再动它。
+  - `admin-groups` 命中则设为管理员;离开组时只撤销由 SSO 授予的管理员(最后一个管理员不撤)。
+  - 项目按名称匹配,不存在的项目忽略并打日志。
+
+### 3.4 本地登录与应急账号
+
+`local-login=false` 时,`POST /auth/login` 只接受应急管理员(`emergency-admins` 名单内且是管理员;名单为空时任何管理员),其它账号返回 `FORBIDDEN`,message 提示用 SSO。改密码、令牌不受影响。
+
+### 3.5 会话、审计、登出
+
+- 会话里记登录方式 `password` / `oidc:{id}`;`GET /auth/me` 多 `loginMethod`、`hasPassword`。
+- 审计 `auth.login`、`auth.login.failed`、`auth.logout` 的 `reason` 带 `method=...`;自动建账号记 `user.create`,组同步引起的变化记 `member.update` / `member.remove` / `user.update`,来源 `SYSTEM`。
+- `POST /auth/logout` 清 Cookie;SSO 会话且提供方有 `end_session_endpoint` 时返回 `{"logoutUrl"}`,前端跳过去一起退出提供方。
+
+### 3.6 接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/auth/methods` | 免登录。`{"localLogin":bool,"providers":[{"id","name"}]}` |
+| GET | `/auth/oidc/{id}/start` | 免登录,302 |
+| GET | `/auth/oidc/{id}/callback` | 免登录,302 |
+
+### 3.7 表结构(schema 版本 3)
+
+| 表 | 列 |
+|---|---|
+| `csap_team_oidc_identity` | `provider` VARCHAR(32), `subject` VARCHAR(255), `user_id` BIGINT, `created_at` BIGINT, `last_login_at` BIGINT;PK (`provider`,`subject`) |
+| `csap_team_oidc_grant` | `user_id` BIGINT, `provider` VARCHAR(32), `project_id` BIGINT(0 = 管理员), `role` VARCHAR(16);PK (`user_id`,`provider`,`project_id`) |
+
+### 3.8 企业微信 / 钉钉 / 飞书
+
+三家的扫码登录都不是标准 OIDC(没有 ID Token / discovery),团队版不直接对接。接法是中间放一个身份代理(Keycloak、Authing、Casdoor 等):代理用各家的开放平台接口认证,对团队版表现为标准 OIDC。步骤写在 [../sso.md](../sso.md)。
+
 ## 4. API 监控(T4)
 
 服务侧按分钟汇总每个接口的调用次数、错误数和耗时直方图上报,团队版存在主库里,提供页面和阈值告警。服务侧默认关闭。**采集端行为、上报请求、分桶算法、失败处理以仓库 `docs/design/team-integration.md` 第 3 节为准**,本节只写团队版。
@@ -202,14 +369,21 @@ csap:
 
 ### 4.5 权限与审计
 
-| 能力 | 管理员 | 维护者 | 开发 | 只读 |
-|---|---|---|---|---|
-| 看监控数据、告警、规则 | 全部 | 所在项目 | 所在项目 | 所在项目 |
-| 增改删告警规则 | ✓ | 所在项目的规则 | ✗ | ✗ |
+可见范围与第 2 节一致,按**服务上的有效角色**判断:
 
-未分配项目的服务只有管理员能看。全局规则所有登录用户可见。审计动作 `metric_rule.create` / `metric_rule.update` / `metric_rule.delete`(来源 `CONSOLE`)。上报本身不写审计。
+| 内容 | 处理 |
+|---|---|
+| 概览、趋势、接口明细(含慢接口排行) | 只含可见服务;看不到的敏感接口不进任何统计(总数、趋势、排行都不计),按方法和路径查它返回空 |
+| 正在告警的接口 | 只含可见服务,去掉看不到的敏感接口 |
+| 告警规则列表 | 全局规则所有登录用户可见;项目规则项目成员可见;指定了服务的规则还要能看到那个服务 |
+| 增改删全局规则 | 管理员 |
+| 增改删项目规则(不指定服务) | 项目维护者 |
+| 增改删指定服务的规则 | 对该服务的有效角色是 MAINTAINER(覆盖升上来的可以,被降级的不行);看不到服务返回 `NOT_FOUND`。修改时新旧两个范围都要有权限 |
+| Webhook `metrics.alert` | 敏感接口只计数(`alert.sensitiveEndpoints`、`text` 里的"(敏感接口)N 个"),不写方法和路径 |
 
-> 与 T2 细粒度权限合并后:监控数据的可见范围应跟随服务 / 接口的可见性过滤。
+监控数据只有"方法 + 路由模板",敏感接口按敏感设置记录的方法和路径匹配(路径变量名不参与比较,`HEAD` 按 `GET`);某条设置还没记到路径时,该服务的监控数据对看不到它的人整个隐藏(与 MCP 调用记录一致)。
+
+审计动作 `metric_rule.create` / `metric_rule.update` / `metric_rule.delete`(来源 `CONSOLE`)。上报本身不写审计。
 
 ### 4.6 配置与容量
 

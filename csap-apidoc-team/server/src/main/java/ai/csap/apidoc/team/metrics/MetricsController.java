@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import ai.csap.apidoc.team.perm.ApiAcl;
+import ai.csap.apidoc.team.perm.Scope;
 import ai.csap.apidoc.team.audit.AuditService;
 import ai.csap.apidoc.team.auth.Access;
 import ai.csap.apidoc.team.auth.Role;
@@ -58,7 +60,7 @@ public class MetricsController {
                                      @RequestParam(required = false) String service, @RequestParam(required = false) String method,
                                      @RequestParam(required = false) String path, @RequestParam(required = false) Long from,
                                      @RequestParam(required = false) Long to) {
-        SessionUser u = access.user();
+        Scope scope = access.scope();
         long now = System.currentTimeMillis();
         long end = to == null ? now : to;
         long start = from == null ? end - MetricsService.HOUR : from;
@@ -67,28 +69,31 @@ public class MetricsController {
             throw ApiException.validation("时间范围无效(最长 " + maxRange / MetricsService.DAY + " 天)");
         }
         String envKey = env == null || env.isBlank() ? null : environments.require(env).key();
-        Set<Long> visible = access.projectsWith(u, Role.VIEWER);
         List<String> names = new ArrayList<>();
         for (ServiceService.Row r : services.all()) {
-            boolean canSee = visible == null || (r.projectId() != null && visible.contains(r.projectId()));
-            if (canSee && (projectId == null || projectId.equals(r.projectId())) && (service == null || service.equals(r.service()))) {
+            if (scope.canView(r.service()) && (projectId == null || projectId.equals(r.projectId())) && (service == null || service.equals(r.service()))) {
                 names.add(r.service());
             }
         }
-        return metrics.query(new MetricsService.Query(names, envKey, method, path, start, end), now);
+        return metrics.query(new MetricsService.Query(names, envKey, method, path, start, end, scope.hiddenByService()), now);
     }
 
     @GetMapping("/rules")
     public List<Map<String, Object>> rules() {
-        Set<Long> visible = access.projectsWith(access.user(), Role.VIEWER);
+        SessionUser u = access.user();
+        Set<Long> visible = access.projectsWith(u, Role.VIEWER);
+        Scope scope = access.scope(u);
         return alerts.rules().stream()
                 .filter(r -> visible == null || r.projectId() == null || visible.contains(r.projectId()))
+                // 指定了服务的规则,看不到那个服务的人也看不到规则
+                .filter(r -> r.service() == null || scope.admin() || scope.canView(r.service()))
                 .map(MetricsAlerts.Rule::toMap).toList();
     }
 
     @GetMapping("/alerts")
     public List<Map<String, Object>> firing() {
-        SessionUser u = access.user();
+        Scope scope = access.scope();
+        Map<String, List<ApiAcl>> hidden = scope.hiddenByService();
         return db.query("SELECT a.rule_id, r.name, r.metric, r.threshold_value, a.env_key, a.service, a.method, a.path, a.value_now,"
                 + " a.since_at FROM csap_team_metric_alert a JOIN csap_team_metric_rule r ON r.id = a.rule_id ORDER BY a.since_at DESC",
                 (rs, i) -> {
@@ -104,14 +109,18 @@ public class MetricsController {
                     m.put("value", rs.getDouble(9));
                     m.put("since", rs.getLong(10));
                     return m;
-                }).stream().filter(m -> access.canViewService(u, (String) m.get("service"))).toList();
+                }).stream()
+                .filter(m -> scope.admin() || scope.canView((String) m.get("service")))
+                .filter(m -> !SensitiveEndpoints.matches(hidden.getOrDefault((String) m.get("service"), List.of()),
+                        (String) m.get("method"), (String) m.get("path")))
+                .toList();
     }
 
     @PostMapping("/rules")
     public Map<String, Object> create(@RequestBody Map<String, Object> body) {
         SessionUser u = access.user();
         MetricsAlerts.Rule r = read(body, null);
-        requireManage(r.projectId());
+        requireManage(r);
         check(r);
         long now = System.currentTimeMillis();
         long id = db.insert("INSERT INTO csap_team_metric_rule (name, project_id, service, env_key, metric, threshold_value,"
@@ -127,7 +136,7 @@ public class MetricsController {
     public Map<String, Object> update(@PathVariable long id, @RequestBody Map<String, Object> body) {
         MetricsAlerts.Rule old = load(id);
         MetricsAlerts.Rule r = read(body, old);
-        requireManage(r.projectId());
+        requireManage(r);
         check(r);
         db.update("UPDATE csap_team_metric_rule SET name = ?, project_id = ?, service = ?, env_key = ?, metric = ?,"
                 + " threshold_value = ?, window_minutes = ?, min_requests = ?, enabled = ?, updated_at = ? WHERE id = ?",
@@ -163,15 +172,21 @@ public class MetricsController {
         if (r == null) {
             throw ApiException.notFound("告警规则不存在");
         }
-        requireManage(r.projectId());
+        requireManage(r);
         return r;
     }
 
-    private void requireManage(Long projectId) {
-        if (projectId == null) {
+    /**
+     * 全局规则只有管理员能改;项目规则要项目维护者。指定了服务的规则按对这个服务的有效角色判断
+     * (看不到返回 NOT_FOUND,不是维护者返回 FORBIDDEN)。
+     */
+    private void requireManage(MetricsAlerts.Rule r) {
+        if (r.projectId() == null) {
             access.admin();
+        } else if (r.service() == null) {
+            access.requireRole(r.projectId(), Role.MAINTAINER);
         } else {
-            access.requireRole(projectId, Role.MAINTAINER);
+            access.requireServiceRole(r.service(), Role.MAINTAINER);
         }
     }
 

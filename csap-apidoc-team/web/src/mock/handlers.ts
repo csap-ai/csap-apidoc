@@ -78,6 +78,7 @@ route('post', '/auth/logout', () => {
   return undefined;
 });
 route('get', '/auth/me', () => M.meOf(M.currentUser()));
+route('get', '/auth/methods', () => db.authMethods);
 route('post', '/auth/password', ({ body }) => {
   const u = M.currentUser();
   if (u.password !== body.oldPassword) throw bad('当前密码不正确');
@@ -169,8 +170,45 @@ route('get', '/envs', () => {
 });
 
 // ---------- 服务 ----------
+// 权限接口:只模拟管理界面需要的部分,按角色过滤的完整行为由后端测试覆盖
+const permService = (name: string) => {
+  const u = M.currentUser(); const s = svc(name);
+  if (M.serviceRole(u, s) !== 'MAINTAINER') throw new HttpErr(403, 'FORBIDDEN', '当前角色没有权限执行该操作');
+  return { u, s, canManageMembers: u.orgRole === 'ADMIN' || M.projectRole(u, s.projectId) === 'MAINTAINER' };
+};
+route('get', '/services/:service/permissions', ({ params }) => {
+  const { s, canManageMembers } = permService(params.service);
+  const members = db.members.filter((m) => m.projectId === s.projectId).map((m) => {
+    const user = db.users.find((x) => x.id === m.userId)!;
+    const admin = user.orgRole === 'ADMIN';
+    const override = M.overrideOf(s.service, m.userId);
+    return { userId: m.userId, username: user.username, displayName: user.displayName, admin, projectRole: m.role, override, effectiveRole: admin ? 'MAINTAINER' : override ?? m.role };
+  });
+  const methods = (db.docs[s.service]?.data.apiList ?? []).flatMap((c) => c.methodList);
+  const apis = methods.map((m) => {
+    const a = db.apiAcls.find((x) => x.service === s.service && x.apiKey === m.key);
+    return { apiKey: m.key, title: m.value || m.name, methods: m.methods ?? [], paths: m.paths ?? [], minRole: a?.minRole ?? null, rulesLocked: !!a?.rulesLocked, updatedBy: null, updatedAt: null, inDoc: true };
+  });
+  return { service: s.service, projectId: s.projectId, canManageMembers, members, apis };
+});
+route('put', '/services/:service/permissions/members/:userId', ({ params, body }) => {
+  const { u, s, canManageMembers } = permService(params.service);
+  if (!canManageMembers) throw new HttpErr(403, 'FORBIDDEN', '只有项目维护者可以改服务角色');
+  const userId = Number(params.userId);
+  db.serviceRoles = db.serviceRoles.filter((r) => !(r.service === s.service && r.userId === userId));
+  if (body.role) db.serviceRoles.push({ service: s.service, userId, role: body.role });
+  M.logAudit({ ...M.auditBy(u), action: 'permission.service_role', service: s.service, projectId: s.projectId });
+  return { userId, override: body.role };
+});
+route('put', '/services/:service/permissions/api', ({ params, body }) => {
+  const { u, s } = permService(params.service);
+  db.apiAcls = db.apiAcls.filter((a) => !(a.service === s.service && a.apiKey === body.apiKey));
+  if (body.minRole || body.rulesLocked) db.apiAcls.push({ service: s.service, apiKey: body.apiKey, minRole: body.minRole, rulesLocked: !!body.rulesLocked });
+  M.logAudit({ ...M.auditBy(u), action: 'permission.api', service: s.service, projectId: s.projectId });
+  return {};
+});
 type User = ReturnType<typeof M.currentUser>;
-const svcVisible = (u: User, s: { projectId: number | null }) => u.orgRole === 'ADMIN' || (s.projectId != null && M.visibleProjectIds(u).includes(s.projectId));
+const svcVisible = (u: User, s: M.ServiceRow) => u.orgRole === 'ADMIN' || M.serviceRole(u, s) != null;
 const svc = (name: string) => { const s = db.services.find((x) => x.service === name); if (!s) throw new HttpErr(404, 'NOT_FOUND', '服务不存在'); return s; };
 route('get', '/services', ({ q }) => {
   const u = M.currentUser();
@@ -275,7 +313,10 @@ const ruleAccess = (service: string, envKey: string | null) => {
 route('get', '/rules/:service', ({ params, q }) => {
   const { env } = ruleAccess(params.service, q.get('env'));
   const rows = db.rules[env.key]?.[params.service] ?? {};
-  const items = Object.entries(rows).map(([ruleKey, r]) => ({ ruleKey, version: r.version, updatedBy: r.updatedBy, updatedAt: r.updatedAt }));
+  const items = Object.entries(rows).map(([ruleKey, r]) => {
+    const a = db.apiAcls.find((x) => x.service === params.service && x.apiKey === ruleKey);
+    return { ruleKey, version: r.version, updatedBy: r.updatedBy, updatedAt: r.updatedAt, minRole: a?.minRole ?? null, rulesLocked: !!a?.rulesLocked };
+  });
   return { service: params.service, version: Math.max(0, ...items.map((i) => i.version)), items };
 });
 route('get', '/rules/:service/item', ({ params, q }) => {
@@ -761,12 +802,17 @@ route('get', '/metrics', ({ q }) => {
     endpoints: eps.map((e) => ({ service: e.service, method: e.method, path: e.path, ...stats([e], steps) })),
   };
 });
-const metricRuleAccess = (u: User, projectId: number | null) => { if (projectId == null) M.requireAdmin(u); else M.requireRole(u, projectId, ['ADMIN', 'MAINTAINER']); };
+// 全局规则只有管理员;指定了服务的按服务上的有效角色,其余按项目角色
+const metricRuleAccess = (u: User, r: { projectId?: number | null; service?: string | null }) => {
+  if (r.projectId == null) M.requireAdmin(u);
+  else if (!r.service) M.requireRole(u, r.projectId, ['ADMIN', 'MAINTAINER']);
+  else if (M.serviceRole(u, visibleSvc(u, r.service)) !== 'MAINTAINER') throw new HttpErr(403, 'FORBIDDEN', '当前角色没有权限执行该操作');
+};
 const metricRule = (id: string) => { const r = db.metricRules.find((x) => x.id === Number(id)); if (!r) throw new HttpErr(404, 'NOT_FOUND', '告警规则不存在'); return r; };
-route('get', '/metrics/rules', () => { const u = M.currentUser(); const ids = M.visibleProjectIds(u); return db.metricRules.filter((r) => r.projectId == null || ids.includes(r.projectId)); });
+route('get', '/metrics/rules', () => { const u = M.currentUser(); const ids = M.visibleProjectIds(u); return db.metricRules.filter((r) => (r.projectId == null || ids.includes(r.projectId)) && (!r.service || db.services.some((s) => s.service === r.service && svcVisible(u, s)))); });
 route('get', '/metrics/alerts', () => { const u = M.currentUser(); return db.metricAlerts.filter((a) => db.services.some((s) => s.service === a.service && svcVisible(u, s))); });
 route('post', '/metrics/rules', ({ body }) => {
-  const u = M.currentUser(); metricRuleAccess(u, body.projectId ?? null);
+  const u = M.currentUser(); metricRuleAccess(u, body);
   if (!body.name) throw bad('名称必填');
   const r = { ...body, id: ++db.seq, createdBy: u.username };
   db.metricRules.push(r);
@@ -774,14 +820,14 @@ route('post', '/metrics/rules', ({ body }) => {
   return r;
 });
 route('patch', '/metrics/rules/:id', ({ params, body }) => {
-  const u = M.currentUser(); const r = metricRule(params.id); metricRuleAccess(u, r.projectId);
+  const u = M.currentUser(); const r = metricRule(params.id); metricRuleAccess(u, r);
   Object.assign(r, body);
-  metricRuleAccess(u, r.projectId);
+  metricRuleAccess(u, r);
   if (r.enabled === false) db.metricAlerts = db.metricAlerts.filter((a) => a.ruleId !== r.id);
   return r;
 });
 route('delete', '/metrics/rules/:id', ({ params }) => {
-  const u = M.currentUser(); const r = metricRule(params.id); metricRuleAccess(u, r.projectId);
+  const u = M.currentUser(); const r = metricRule(params.id); metricRuleAccess(u, r);
   db.metricRules = db.metricRules.filter((x) => x !== r);
   db.metricAlerts = db.metricAlerts.filter((a) => a.ruleId !== r.id);
   return undefined;

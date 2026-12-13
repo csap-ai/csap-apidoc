@@ -65,6 +65,19 @@ describe('接口监控', () => {
     expect(screen.queryByRole('button', { name: '新建规则' })).toBeNull();
   });
 
+  it('规则按钮按服务上的有效角色:被降级的维护者改不了该服务的规则', async () => {
+    loginAs('zhangsan', 'multi');
+    const me = db.users.find((u) => u.username === 'zhangsan')!;
+    db.serviceRoles.push({ service: 'order-service', userId: me.id, role: 'DEVELOPER' });
+    db.metricRules[0]!.service = 'order-service'; // 项目范围的规则仍按项目角色,这里要指定服务
+    renderApp('/monitor?env=dev');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: '告警' }));
+    const cell = (await screen.findAllByText('订单慢接口', { selector: 'td' })).at(-1)!;
+    expect(within(rowOf(cell)).queryByText('删除')).toBeNull();
+    expect(within(rowOf(cell)).getByRole('switch')).toBeDisabled();
+  });
+
   it('补齐空白时间段、刻度上限', () => {
     const { times, points } = fillSeries({ from: 0, to: 180_000, stepMillis: 60_000, total: {} as never, endpoints: [], series: [{ at: 60_000 } as never] });
     expect(times).toEqual([0, 60_000, 120_000]);

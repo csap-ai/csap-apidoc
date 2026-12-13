@@ -302,3 +302,41 @@ CREATE TABLE csap_team_metric_alert (
     since_at BIGINT NOT NULL,
     PRIMARY KEY (rule_id, env_key, service, endpoint_hash)
 );
+
+CREATE TABLE csap_team_service_role (
+    service VARCHAR(128) NOT NULL,
+    user_id BIGINT NOT NULL,
+    role VARCHAR(16) NOT NULL,
+    updated_by VARCHAR(128),
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (service, user_id)
+);
+
+CREATE TABLE csap_team_api_acl (
+    service VARCHAR(128) NOT NULL,
+    api_key VARCHAR(512) NOT NULL,
+    min_role VARCHAR(16),
+    rules_locked SMALLINT NOT NULL,
+    methods VARCHAR(255),
+    paths CLOB,
+    updated_by VARCHAR(128),
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (service, api_key)
+);
+
+CREATE TABLE csap_team_oidc_identity (
+    provider VARCHAR(32) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    last_login_at BIGINT NOT NULL,
+    PRIMARY KEY (provider, subject)
+);
+
+CREATE TABLE csap_team_oidc_grant (
+    user_id BIGINT NOT NULL,
+    provider VARCHAR(32) NOT NULL,
+    project_id BIGINT NOT NULL,
+    role VARCHAR(16) NOT NULL,
+    PRIMARY KEY (user_id, provider, project_id)
+);

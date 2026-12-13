@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 
+import ai.csap.apidoc.team.perm.ApiAcl;
+import ai.csap.apidoc.team.perm.Permissions;
 import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
@@ -67,9 +69,11 @@ public class MetricsAlerts {
     private final ServiceService services;
     private final Environments environments;
     private final WebhookService webhooks;
+    private final Permissions permissions;
 
     public MetricsAlerts(Db db, MetricsService metrics, ServiceService services, Environments environments,
-                         WebhookService webhooks) {
+                         WebhookService webhooks, Permissions permissions) {
+        this.permissions = permissions;
         this.db = db;
         this.metrics = metrics;
         this.services = services;
@@ -118,7 +122,7 @@ public class MetricsAlerts {
         }
         Map<Key, Agg> data = new LinkedHashMap<>();
         Map<Key, String[]> names = new LinkedHashMap<>();
-        metrics.scan(new MetricsService.Query(new ArrayList<>(scope.keySet()), r.env(), null, null, from, to),
+        metrics.scan(new MetricsService.Query(new ArrayList<>(scope.keySet()), r.env(), null, null, from, to, Map.of()),
                 "csap_team_metric_minute", "minute_at", from, to, (RowCallbackHandler) rs -> {
                     Key k = new Key(rs.getString("env_key"), rs.getString("service"), rs.getString("endpoint_hash"));
                     names.putIfAbsent(k, new String[] {rs.getString("method"), rs.getString("path")});
@@ -174,7 +178,11 @@ public class MetricsAlerts {
         boolean errorRate = ERROR_RATE.equals(r.metric());
         String unit = errorRate ? "%" : " ms";
         String metricName = errorRate ? "错误率" : r.metric();
+        // Webhook 不按接收人过滤:敏感接口只计数,不写方法和路径(契约 team-1.6 第 2.3 节)
+        List<ApiAcl> sensitive = permissions.acls(g.service()).stream().filter(a -> a.minRole() != null).toList();
         List<Hit> sorted = new ArrayList<>(hits);
+        sorted.removeIf(h -> SensitiveEndpoints.matches(sensitive, h.method(), h.path()));
+        int masked = hits.size() - sorted.size();
         sorted.sort((a, b) -> Double.compare(b.value(), a.value()));
 
         String scope = String.join(" / ", java.util.stream.Stream.of(projectName, environments.multiple() ? envName : null)
@@ -186,6 +194,9 @@ public class MetricsAlerts {
                 .append(":").append(number(h.value())).append(unit).append(",").append(h.requests()).append(" 次请求"));
         if (sorted.size() > TEXT_LINES) {
             text.append("\n- …另有 ").append(sorted.size() - TEXT_LINES).append(" 个接口");
+        }
+        if (masked > 0) {
+            text.append("\n- (敏感接口)").append(masked).append(" 个");
         }
 
         Map<String, Object> alert = new LinkedHashMap<>();
@@ -203,6 +214,7 @@ public class MetricsAlerts {
             m.put("requests", h.requests());
             return m;
         }).toList());
+        alert.put("sensitiveEndpoints", masked);
         webhooks.fire(new WebhookEvent("metrics.alert", now, service.projectId(), projectName, null, null, null,
                 List.of(WebhookEvent.item(g.service(), null)), text.toString(), g.env(), envName, null, null, null, alert));
     }

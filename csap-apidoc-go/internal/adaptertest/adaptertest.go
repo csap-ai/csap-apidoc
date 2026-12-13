@@ -164,7 +164,7 @@ func testFilter(t *testing.T, h Harness) {
 		!strings.Contains(body, `"name":"7"`) || !strings.Contains(body, `"code":"0"`) {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
-	if got := Do(app, "GET", "/api/noct", "").Body.String(); !h.NoSniff && strings.Contains(got, `"b"`) {
+	if got := Do(app, "GET", "/api/noct", "").Body.String(); !h.NoSniff && (strings.Contains(got, `"b"`) || !strings.Contains(got, `"a":1`)) {
 		t.Fatalf("no content-type: %s", got)
 	}
 	if got := Do(app, "GET", "/api/raw", "").Body.String(); got != "not json" {

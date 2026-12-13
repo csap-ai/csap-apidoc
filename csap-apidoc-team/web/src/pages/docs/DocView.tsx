@@ -10,7 +10,7 @@ import { useEnv } from '@/env/EnvContext';
 import { ApiError } from '@/api/client';
 import { useLoad } from '@/utils/useLoad';
 import { fmtTime } from '@/utils/format';
-import { t } from '@/i18n';
+import { t, tDyn } from '@/i18n';
 
 const methodColor: Record<string, string> = { GET: 'green', POST: 'blue', PUT: 'orange', PATCH: 'purple', DELETE: 'red' };
 const fullPath = (apiPath?: string[], paths?: string[]) => `${apiPath?.[0] ?? ''}${paths?.[0] ?? ''}`;
@@ -133,6 +133,8 @@ function MethodDetail({ service, m }: { service: string; m: DocMethod }) {
           <Space wrap>
             {m.methods?.map((x) => <Tag key={x} color={methodColor[x]}>{x}</Tag>)}
             <span className="mono">{fullPath(m.apiPath, m.paths)}</span>
+            {m.teamMinRole && <Tag color="red">{t('perm.sensitive')} · {tDyn('perm.minRole', m.teamMinRole)}</Tag>}
+            {m.teamRulesLocked && <Tag color="gold">{t('perm.lockedTag')}</Tag>}
             <Link to={`/rules/${encodeURIComponent(service)}?key=${encodeURIComponent(m.key)}`}>{t('docs.toRules')}</Link>
           </Space>
           {m.description && <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>{m.description}</Typography.Paragraph>}

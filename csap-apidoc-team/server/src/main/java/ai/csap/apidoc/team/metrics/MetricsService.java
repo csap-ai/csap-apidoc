@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ai.csap.apidoc.team.perm.ApiAcl;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
@@ -250,8 +251,12 @@ public class MetricsService {
 
     // ---- 查询 ----
 
-    /** 查询条件;services 是调用者可见且符合筛选的服务,env / method / path 为 null 表示不限。 */
-    public record Query(List<String> services, String env, String method, String path, long from, long to) {
+    /**
+     * 查询条件;services 是调用者可见且符合筛选的服务,env / method / path 为 null 表示不限;
+     * hidden 是调用者看不到的敏感接口(服务名 -> 设置),这些接口不进任何统计。
+     */
+    public record Query(List<String> services, String env, String method, String path, long from, long to,
+                        Map<String, List<ApiAcl>> hidden) {
     }
 
     private record Endpoint(String service, String hash) {
@@ -282,6 +287,10 @@ public class MetricsService {
         Map<Endpoint, Agg> endpoints = new LinkedHashMap<>();
         Map<Endpoint, String[]> names = new LinkedHashMap<>();
         RowCallbackHandler row = rs -> {
+            if (SensitiveEndpoints.matches(q.hidden().getOrDefault(rs.getString("service"), List.of()), rs.getString("method"),
+                    rs.getString("path"))) {
+                return;
+            }
             total.add(rs);
             series.computeIfAbsent(Math.floorDiv(rs.getLong("ts"), step) * step, k -> new Agg()).add(rs);
             Endpoint e = new Endpoint(rs.getString("service"), rs.getString("endpoint_hash"));
