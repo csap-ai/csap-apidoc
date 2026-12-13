@@ -27,9 +27,21 @@ are listed here.
   in the browser under the same key as the docs page (`csap-apidoc:theme`), so `/csap-api.html`
   and `/devtools-ui` always show the same theme.
 
+- **Team edition: API monitoring.** Services can report, per endpoint, call counts, error counts
+  (4xx / 5xx) and a latency histogram once a minute; parameters and response bodies are never
+  collected. A new "monitoring" page shows traffic, error rate, P95 / P99 and a slow-endpoint
+  ranking; threshold alerts go out through the existing webhooks (new event `metrics.alert`).
+  Minute data is kept 7 days and rolled up into hourly data kept 90 days
+  (`csap.team.metrics.minute-retention-days` / `hour-retention-days`), in the team database.
+  Collection is **off by default**: set `csap.apidoc.team.metrics.enabled=true`
+  (`csap-apidoc-team-client`, Spring Boot 2 and 3), or `team.Options.Metrics` plus the adapter's
+  `Metrics` middleware (Go). See the
+  [protocol](docs/design/team-integration.md) and
+  [connecting services](csap-apidoc-team/docs/connect-services.md).
+
 ### Changed
 
-- **Team edition: database schema version 3** (two new tables, no change to existing ones).
+- **Team edition: database schema version 3** (six new tables, no change to existing ones).
   It is applied at startup. With `csap.team.database.create-tables=false`, run
   `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
   have not been verified against a real database.
