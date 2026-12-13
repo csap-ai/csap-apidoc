@@ -9,7 +9,7 @@ CSAP Apidoc 的 Go 实现,协议为 Apache-2.0。与 Java 版(1.1.x、1.2.0)协�
 - **后台管理**:内嵌 Java 版 DevTools 页面,在线修改字段规则,实时生效,保留修改记录,可以回滚,多实例自动同步。
 - **导出**:OpenAPI 3.1 和 Postman。
 
-> 状态:**可用,v0.1.1**。gin 与标准库 net/http 适配;YAML / SQL 规则来源;后台管理。更新见 [CHANGELOG.md](CHANGELOG.md),设计见 [docs/DESIGN.md](docs/DESIGN.md)。完整的接入文档在官网 Go 版页面(仓库 `website/docs/go/index.md`)。
+> 状态:**可用,v0.1.1**。gin、echo、chi、fiber 与标准库 net/http 适配;YAML / SQL 规则来源;后台管理。更新见 [CHANGELOG.md](CHANGELOG.md),设计见 [docs/DESIGN.md](docs/DESIGN.md)。完整的接入文档在官网 Go 版页面(仓库 `website/docs/go/index.md`)。
 
 ## 安装
 
@@ -18,6 +18,14 @@ go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v0.1.1
 ```
 
 最低 Go 1.22。根包只依赖标准库;SQL 规则来源不引入数据库驱动,由使用方自己 import。
+
+### 其他框架的适配器
+
+echo、chi、fiber 适配器(1.6.0 起)各是独立的 Go 模块,用哪个装哪个,不用的框架不会进你的依赖:
+
+```bash
+go get github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/echo@v1.6.0   # 或 adapter/chi、adapter/fiber
+```
 
 ## 用法(gin)
 
@@ -80,11 +88,67 @@ m.GET("/api/v1/users/{id}", apidoc.Op("example.UserHandler", "get").Req(GetUserR
 nethttpadapter.MountDevtools(mux, dt)
 ```
 
+## 用法(echo / chi / fiber)
+
+`doc`、`v`、`dt` 的创建方式同上。
+
+**echo(v4)**
+
+```go
+import echoadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/echo"
+
+e := echo.New()
+e.Use(echoadapter.ResponseFilter(doc), echoadapter.RequestValidator(v))
+r := echoadapter.Mount(e, doc)
+api := r.Group("/api/v1/users")
+api.GET("/:id", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+echoadapter.MountDevtools(e, dt)
+```
+
+参数顺序与 echo 一致:业务 handler 在前,路由中间件在后。中间件用 `e.Use` 或路由组的 `Use` 注册,不要用 `e.Pre`。handler 返回 error、由 `HTTPErrorHandler` 写出的错误体不过滤。
+
+**chi(v5)**
+
+```go
+import chiadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/chi"
+
+r := chi.NewRouter()
+r.Use(chiadapter.ResponseFilter(doc), chiadapter.RequestValidator(v)) // chi 要求在注册路由(含 Mount)之前
+m := chiadapter.Mount(r, doc)
+m.Route("/api/v1/users", func(api *chiadapter.Router) {
+    api.Get("/{id}", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+})
+chiadapter.MountDevtools(r, dt)
+```
+
+`Router` 有 `Route/Group/With/Use/Method/Get/Post/Put/Delete/Patch`;已有的子路由用 `m.Wrap(sub, "/挂载路径")` 包装。路径参数的正则约束(`{id:[0-9]+}`)不进文档。
+
+**fiber(v2)**
+
+```go
+import fiberadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/fiber"
+
+app := fiber.New()
+app.Use(fiberadapter.ResponseFilter(doc))
+app.Use(fiberadapter.RequestValidator(v))
+r := fiberadapter.Mount(app, doc)
+api := r.Group("/api/v1/users")
+api.Get("/:id", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+fiberadapter.MountDevtools(app, dt)
+```
+
+中间件可以装在 `app.Use`、路由组或单个路由上。传给 `ShouldFilter`、`OnViolation` 等钩子的 `*http.Request` 是从 fiber 请求转换的副本。`compress` 中间件放在过滤中间件之前(外层);流式响应不过滤;DevTools 的请求体还受 `fiber.Config.BodyLimit`(默认 4MB)限制。fiber v3 需要 Go 1.25 以上,本适配器用 v2。
+
+## 示例
+
 完整示例:[examples/gin-basic](examples/gin-basic/main.go)、[examples/nethttp-basic](examples/nethttp-basic/main.go)。
 
 ```bash
 go run ./examples/gin-basic      # http://localhost:8080/csap-api.html、/devtools-ui
 go run ./examples/nethttp-basic  # http://localhost:8081/csap-api.html、/devtools-ui
+(cd examples/echo-basic && go run .)   # http://localhost:8082
+(cd examples/chi-basic && go run .)    # http://localhost:8083
+(cd examples/fiber-basic && go run .)  # http://localhost:8084
 ```
 
 示例的后台默认只允许本机访问;设置 `CSAP_DEVTOOLS_PASSWORD` 后改为 Basic 认证(用户名 admin)。标签说明、请求参数位置的推断规则见 [docs/DESIGN.md](docs/DESIGN.md) 第 3.1.1、3.1.2 节。
@@ -134,6 +198,7 @@ defer reg.Close() // 发送注销并停止心跳
 
 ```bash
 go vet ./... && go test -race ./...
+for d in adapter/echo adapter/chi adapter/fiber; do (cd $d && go vet ./... && go test -race ./...); done  # 独立模块;公共场景在 internal/adaptertest
 (cd integration && go test -race ./...)  # SQL 策略集成测试,默认 SQLite;CSAP_TEST_PG_DSN / CSAP_TEST_MYSQL_DSN / CSAP_TEST_REDIS_ADDR 加测
 scripts/sync-ui.sh --ref origin/main     # 从 Java 仓库同步两套前端的构建产物
 ```
