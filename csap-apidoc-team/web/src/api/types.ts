@@ -440,3 +440,47 @@ export interface TokenInfo {
 export interface TokenCreated extends TokenInfo {
   token: string;
 }
+
+// ---------- 发布记录(team-1.6 第 1 节) ----------
+export type ChangeLevel = 'breaking' | 'warning' | 'info';
+export interface ReleaseSummary {
+  breaking: number;
+  warning: number;
+  info: number;
+  ignored: number;
+}
+export interface ReleaseRecord {
+  id: number;
+  env: string;
+  envName: string;
+  service: string;
+  projectId: number | null;
+  projectName: string | null;
+  at: number;
+  docVersion: string | null;
+  previousDocVersion: string | null;
+  frameworkVersion: string | null;
+  previousFrameworkVersion: string | null;
+  summary: ReleaseSummary;
+}
+/** 一条差异,字段与 csap-apidoc-diff 的 JSON 一致(空值省略) */
+export interface ApiChange {
+  level: ChangeLevel;
+  kind: string;
+  endpoint?: string;
+  where?: string;
+  field?: string;
+  message: string;
+  old?: string;
+  new?: string;
+  ignored?: boolean;
+}
+export interface ReleaseDetail extends ReleaseRecord {
+  changes: ApiChange[];
+}
+export interface DiffIgnore {
+  service: string;
+  rules: string;
+  updatedBy: string | null;
+  updatedAt: number | null;
+}

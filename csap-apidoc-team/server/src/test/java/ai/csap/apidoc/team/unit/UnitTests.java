@@ -256,7 +256,7 @@ class UnitTests {
         List<String> expected = List.of("csap_team_setting", "csap_team_user", "csap_team_project", "csap_team_project_service",
                 "csap_team_service_instance", "csap_team_member", "csap_team_token", "csap_team_change", "csap_team_change_item",
                 "csap_team_audit", "csap_team_webhook", "csap_team_webhook_delivery", "csap_team_cursor", "csap_team_service_env",
-                "csap_team_env_instance", "csap_team_comment");
+                "csap_team_env_instance", "csap_team_comment", "csap_team_doc_snapshot", "csap_team_diff_ignore");
         String template = Files.readString(Paths.get("schema-template.sql"), StandardCharsets.UTF_8);
         Map<String, String[]> dialects = Map.of(
                 "mysql", new String[] {"LONGTEXT", "id BIGINT AUTO_INCREMENT PRIMARY KEY", " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"},
@@ -409,6 +409,20 @@ class UnitTests {
             assertTrue(fresh.contains("CREATE TABLE " + t));
         }
         assertTrue(fresh.contains("env_keys VARCHAR(512)") && fresh.contains("source_env VARCHAR(32)"));
+
+        // 版本 3:只新增表
+        String template3 = Files.readString(Paths.get("upgrade-3-template.sql"), StandardCharsets.UTF_8);
+        for (Map.Entry<String, String[]> e : dialects.entrySet()) {
+            String sql = Files.readString(Paths.get("src/main/resources/META-INF/csap-team/schema/upgrade/3/" + e.getKey() + ".sql"),
+                    StandardCharsets.UTF_8);
+            assertEquals(template3.replace("{{DIALECT}}", e.getKey()).replace("{{TEXT}}", e.getValue()[0])
+                    .replace("{{ID}}", e.getValue()[1]).replace("{{OPTS}}", e.getValue()[2]), sql,
+                    e.getKey() + " 升级脚本与模板不一致,请运行 server/generate-schema.sh");
+            for (String t : TABLE.matcher(sql).results().map(m -> m.group(1)).toList()) {
+                assertTrue(fresh.contains("CREATE TABLE " + t), "新库脚本缺少 " + t);
+            }
+            assertFalse(sql.contains("{{"));
+        }
     }
 
     @Test

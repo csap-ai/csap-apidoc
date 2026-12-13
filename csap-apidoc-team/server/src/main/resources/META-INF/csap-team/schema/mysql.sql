@@ -1,6 +1,6 @@
 -- CSAP Apidoc 团队版 建表脚本 / schema for the team edition (mysql)
--- 团队版自己的表(schema 版本 2,含 1.1 的全部内容);开源数据库模式的三张表(rule / history / meta)由开源建表脚本创建。
--- 1.0 的库(schema 版本 1)升级到 2 用 upgrade/2/{dialect}.sql(由 upgrade-2-template.sql 生成)。
+-- 团队版自己的表(schema 版本 3,含 1.1、1.6 的全部内容);开源数据库模式的三张表(rule / history / meta)由开源建表脚本创建。
+-- 旧库依次执行 upgrade/2/{dialect}.sql(1 -> 2)、upgrade/3/{dialect}.sql(2 -> 3),分别由 upgrade-2-template.sql、upgrade-3-template.sql 生成。
 -- 由 server/generate-schema.sh 从 server/schema-template.sql 生成,不要手工修改。
 -- 未在真实库验证的方言:dm、kingbase(按开源版同样的类型约定编写)。
 
@@ -207,3 +207,31 @@ CREATE TABLE csap_team_comment (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE INDEX csap_team_comment_change ON csap_team_comment (change_id, id);
+
+CREATE TABLE csap_team_doc_snapshot (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    env_key VARCHAR(32) NOT NULL,
+    service VARCHAR(128) NOT NULL,
+    content_hash VARCHAR(64) NOT NULL,
+    doc_content LONGTEXT NOT NULL,
+    doc_version VARCHAR(128),
+    framework_version VARCHAR(64),
+    prev_id BIGINT,
+    change_count INT NOT NULL,
+    breaking_count INT NOT NULL,
+    warning_count INT NOT NULL,
+    info_count INT NOT NULL,
+    ignored_count INT NOT NULL,
+    changes_json LONGTEXT,
+    created_at BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE INDEX csap_team_doc_snapshot_svc ON csap_team_doc_snapshot (env_key, service, id);
+CREATE INDEX csap_team_doc_snapshot_at ON csap_team_doc_snapshot (created_at);
+
+CREATE TABLE csap_team_diff_ignore (
+    service VARCHAR(128) NOT NULL PRIMARY KEY,
+    rules_text LONGTEXT,
+    updated_by VARCHAR(128),
+    updated_at BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

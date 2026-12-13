@@ -29,6 +29,7 @@ public class TeamProperties {
     private final Audit audit = new Audit();
     private final Webhook webhook = new Webhook();
     private final Presence presence = new Presence();
+    private final Releases releases = new Releases();
     /** 环境定义;空 = 只有一个环境 default(1.0 行为) */
     private List<Environment> environments = new ArrayList<>();
 
@@ -79,6 +80,14 @@ public class TeamProperties {
 
         public int getRetentionDays() { return retentionDays; }
         public void setRetentionDays(int retentionDays) { this.retentionDays = retentionDays; }
+    }
+
+    public static class Releases {
+        /** 每个环境、每个服务保留的文档快照数 */
+        private int keepPerService = 200;
+
+        public int getKeepPerService() { return keepPerService; }
+        public void setKeepPerService(int keepPerService) { this.keepPerService = keepPerService; }
     }
 
     public static class Presence {
@@ -152,6 +161,7 @@ public class TeamProperties {
     public Audit getAudit() { return audit; }
     public Webhook getWebhook() { return webhook; }
     public Presence getPresence() { return presence; }
+    public Releases getReleases() { return releases; }
     public List<Environment> getEnvironments() { return environments; }
     public void setEnvironments(List<Environment> environments) { this.environments = environments == null ? new ArrayList<>() : environments; }
 }

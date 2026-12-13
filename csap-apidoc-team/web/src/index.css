@@ -10,3 +10,7 @@ html[data-theme='light'] { --hdr-bg: #fff; }
 /* 加载中(Spin 模糊态)时不显示表格 / 列表的空状态文案,避免与转圈重叠 */
 .ant-spin-blur .ant-table-placeholder,
 .ant-spin-blur .ant-list-empty-text { visibility: hidden; }
+
+/* 发布记录:破坏性变更标红(明暗主题都可读) */
+.row-breaking > td { background: rgba(255, 77, 79, 0.10) !important; }
+.row-ignored > td { opacity: 0.55; }

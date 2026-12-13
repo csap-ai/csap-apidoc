@@ -25,6 +25,8 @@ import ai.csap.apidoc.team.config.TeamProperties;
 import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.release.ApiDoc;
+import ai.csap.apidoc.team.release.ReleaseService;
 import ai.csap.apidoc.team.service.ServiceService;
 import ai.csap.apidoc.team.webhook.WebhookEvent;
 import ai.csap.apidoc.team.webhook.WebhookService;
@@ -33,7 +35,7 @@ import jakarta.annotation.PreDestroy;
 
 /**
  * 文档中心:定时从在线服务拉取 {baseUrl}{docPath},缓存在内存;失败保留上次结果并标记 stale;内存搜索索引。
- * 服务状态与离线事件也在这里计算。
+ * 服务状态与离线事件也在这里计算。内容有变化时交给 {@link ReleaseService} 记快照与发布记录。
  */
 @Service
 public class DocsService {
@@ -53,6 +55,7 @@ public class DocsService {
     private final Db db;
     private final WebhookService webhooks;
     private final Environments environments;
+    private final ReleaseService releases;
     private final HttpClient http;
     private final ExecutorService pool = Executors.newFixedThreadPool(8, r -> {
         Thread t = new Thread(r, "csap-team-docs");
@@ -64,13 +67,17 @@ public class DocsService {
     private final Map<String, Boolean> failed = new ConcurrentHashMap<>();
     private final Map<String, String> lastStatus = new ConcurrentHashMap<>();
     private final Map<String, Long> lastOfflineEvent = new ConcurrentHashMap<>();
+    /** 同一 (环境, 服务) 的拉取与记快照串行,避免重复记录和新旧顺序颠倒 */
+    private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
-    public DocsService(ServiceService services, TeamProperties props, Db db, WebhookService webhooks, Environments environments) {
+    public DocsService(ServiceService services, TeamProperties props, Db db, WebhookService webhooks, Environments environments,
+                       ReleaseService releases) {
         this.services = services;
         this.props = props;
         this.db = db;
         this.webhooks = webhooks;
         this.environments = environments;
+        this.releases = releases;
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(props.getDocs().getTimeoutSeconds())).build();
     }
 
@@ -118,25 +125,19 @@ public class DocsService {
 
     /** 立刻拉取一个服务。 */
     public boolean refresh(ServiceService.EnvRow r) {
+        synchronized (locks.computeIfAbsent(k(r.env(), r.service()), x -> new Object())) {
+            return fetchAndCache(r);
+        }
+    }
+
+    private boolean fetchAndCache(ServiceService.EnvRow r) {
         long now = System.currentTimeMillis();
         String base = "REGISTERED".equals(r.source()) ? services.onlineInstanceUrl(r.env(), r.service(), now) : r.baseUrl();
         if (base == null) {
             return false;
         }
         try {
-            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + r.docPath()))
-                    .timeout(Duration.ofSeconds(props.getDocs().getTimeoutSeconds())).header("Accept", "application/json").GET();
-            for (Map.Entry<String, String> h : props.getDocs().getHeaders().entrySet()) {
-                b.header(h.getKey(), h.getValue());
-            }
-            HttpResponse<String> res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() / 100 != 2) {
-                throw new IllegalStateException("HTTP " + res.statusCode());
-            }
-            String body = res.body();
-            if (body == null || body.length() > MAX_BYTES || Json.read(body) == null) {
-                throw new IllegalStateException("返回内容不是有效的 JSON 文档");
-            }
+            String body = fetch(base + r.docPath());
             cache.put(k(r.env(), r.service()), new Cached(body, System.currentTimeMillis(), false,
                     buildIndex(r.env(), r.service(), Json.read(body))));
             failed.put(k(r.env(), r.service()), false);
@@ -144,6 +145,7 @@ public class DocsService {
                 db.update("UPDATE csap_team_service_env SET last_seen_at = ? WHERE service = ? AND env_key = ?", System.currentTimeMillis(),
                         r.service(), r.env());
             }
+            snapshot(r, base, body);
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -157,6 +159,68 @@ public class DocsService {
             log.warn("拉取服务 {}({})的文档失败: {}", r.service(), r.env(), e.getMessage());
             return false;
         }
+    }
+
+    /** 拉一次文档;不是 2xx 或不是 JSON 时抛异常。 */
+    private String fetch(String url) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(props.getDocs().getTimeoutSeconds())).header("Accept", "application/json").GET();
+        for (Map.Entry<String, String> h : props.getDocs().getHeaders().entrySet()) {
+            b.header(h.getKey(), h.getValue());
+        }
+        HttpResponse<String> res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() / 100 != 2) {
+            throw new IllegalStateException("HTTP " + res.statusCode());
+        }
+        String body = res.body();
+        if (body == null || body.length() > MAX_BYTES || Json.read(body) == null) {
+            throw new IllegalStateException("返回内容不是有效的 JSON 文档");
+        }
+        return body;
+    }
+
+    /** 内容有变化就记快照;失败只记日志,不影响文档中心。 */
+    private void snapshot(ServiceService.EnvRow r, String base, String body) {
+        try {
+            ApiDoc doc;
+            try {
+                doc = ApiDoc.parse(body);
+            } catch (IllegalArgumentException e) {
+                log.debug("服务 {}({})的文档无法用于对比: {}", r.service(), r.env(), e.getMessage());
+                return;
+            }
+            String hash = doc.contentHash();
+            if (!releases.changed(r.env(), r.service(), hash)) {
+                return;
+            }
+            if ("REGISTERED".equals(r.source()) && !instancesAgree(r, base, hash)) {
+                log.info("服务 {}({})的各实例文档不一致(可能正在滚动发布),暂不记录", r.service(), r.env());
+                return;
+            }
+            releases.record(r.env(), r.service(), doc);
+        } catch (RuntimeException e) {
+            log.warn("记录服务 {}({})的文档快照失败: {}", r.service(), r.env(), e.getMessage());
+        }
+    }
+
+    /** 其它在线实例的文档是否也是这份;拉不到的实例忽略。 */
+    private boolean instancesAgree(ServiceService.EnvRow r, String base, String hash) {
+        for (String other : services.onlineInstanceUrls(r.env(), r.service(), System.currentTimeMillis())) {
+            if (other.equals(base)) {
+                continue;
+            }
+            try {
+                if (!ApiDoc.parse(fetch(other + r.docPath())).contentHash().equals(hash)) {
+                    return false;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (Exception e) {
+                log.debug("服务 {}({})的一个实例拉取失败: {}", r.service(), r.env(), e.getMessage());
+            }
+        }
+        return true;
     }
 
     /** ONLINE / STALE / OFFLINE。 */

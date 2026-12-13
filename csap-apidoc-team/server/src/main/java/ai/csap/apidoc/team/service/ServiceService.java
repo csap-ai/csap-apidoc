@@ -161,6 +161,12 @@ public class ServiceService {
                 + " ORDER BY last_seen_at DESC", (rs, i) -> rs.getString(1), env, service, now - onlineWindowMs());
     }
 
+    /** 所有在线实例的地址(去重)。 */
+    public List<String> onlineInstanceUrls(String env, String service, long now) {
+        return db.query("SELECT DISTINCT base_url FROM csap_team_env_instance WHERE env_key = ? AND service = ? AND last_seen_at >= ?",
+                (rs, i) -> rs.getString(1), env, service, now - onlineWindowMs());
+    }
+
     /** 注册 / 心跳(同一请求重复发送)。注册令牌绑定了环境就落到该环境,否则默认环境;请求体里的 environment 忽略。 */
     public void register(TokenPrincipal token, Map<String, Object> body) {
         String service = checkName(str(body, "service"));

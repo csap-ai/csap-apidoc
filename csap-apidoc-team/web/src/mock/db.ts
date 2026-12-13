@@ -2,7 +2,7 @@
 import { createTwoFilesPatch } from 'diff';
 import type {
   AuditRecord, Change, ChangeItem, ChangeStatus, ConflictItem, DocPayload, Env, EnvDiffService, McpAuditRecord, Member, OpenChange, PresenceEntry,
-  Project, ProjectRole, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
+  Project, ProjectRole, ReleaseDetail, DiffIgnore, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
 } from '@/api/types';
 import { fixtureDocs, seedRules } from './fixtures';
 
@@ -50,6 +50,9 @@ export interface Db {
   mcp: (McpAuditRecord & { env: string })[];
   mcpAvailable: boolean;
   webhooks: (Webhook & { secret?: string })[];
+  /** 发布记录,新的在前;projectId / projectName 在读取时按服务当前归属补 */
+  releases: ReleaseDetail[];
+  ignores: Record<string, DiffIgnore>;
   deliveries: WebhookDelivery[];
   tokens: TokenInfo[];
   sessionUserId: number | null;
@@ -61,7 +64,7 @@ export let db: Db = emptyDb();
 function emptyDb(scenario: Scenario = 'multi'): Db {
   return {
     scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
-    comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], deliveries: [], tokens: [],
+    comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], releases: [], ignores: {}, deliveries: [], tokens: [],
     sessionUserId: null,
   };
 }
@@ -214,6 +217,7 @@ export function seedDemo(adminDisplay = '管理员') {
 
   db.tokens.push({ id: nid(), name: '订单服务注册', prefix: 'csapt_Ab', scope: 'REGISTER', projectId: pOrder.id, env: multi ? 'dev' : null, createdBy: '管理员', createdAt: t0 - 86400000, lastUsedAt: t0 - 30000, revoked: false });
   db.webhooks.push({ id: nid(), projectId: pOrder.id, name: '订单群通知', kind: 'WECOM', url: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=***', hasSecret: false, events: ['change.submitted', 'change.published'], enabled: true, environments: multi ? ['prod'] : [] });
+  seedReleases(multi, t0);
   db.mcp.push(
     { id: nid(), env: defaultEnvKey(), service: 'order-service', at: t0 - 600000, caller: 'ide-agent', remoteAddress: '10.0.0.8', tool: 'search_api', target: '/api/orders/create', arguments: '{"q":"订单"}', status: 200, success: true, result: '命中 3 条', durationMs: 42 },
     { id: nid(), env: defaultEnvKey(), service: 'user-service', at: t0 - 300000, caller: 'ide-agent', remoteAddress: '10.0.0.8', tool: 'try_api', target: '/api/users/profile', arguments: '{}', status: 401, success: false, result: '未登录', durationMs: 18 },
@@ -238,6 +242,32 @@ export function seedDemo(adminDisplay = '管理员') {
     logAudit({ actor: { type: 'USER', id: ls.id, name: ls.displayName }, source: 'CONSOLE', action: 'change.create', projectId: pOrder.id, env: 'dev', changeId: c.id, reason: c.title });
     // 演示"有人正在编辑":李四(常驻,不过期)正在开发环境编辑这条规则
     db.presence.push({ env: 'dev', service: 'order-service', ruleKey: key, userId: ls.id, since: t0 - 120000, lastSeen: t0, sticky: true });
+  }
+}
+
+function seedReleases(multi: boolean, t0: number) {
+  const env = (key: string) => db.envs.find((e) => e.key === (multi ? key : 'default'))!;
+  const add = (envKey: string, service: string, ago: number, from: string, to: string, changes: ReleaseDetail['changes']) => {
+    const count = (l: string) => changes.filter((c) => !c.ignored && c.level === l).length;
+    db.releases.push({
+      id: nid(), env: env(envKey).key, envName: env(envKey).name, service, projectId: null, projectName: null, at: t0 - ago,
+      docVersion: to, previousDocVersion: from, frameworkVersion: '1.6.0', previousFrameworkVersion: '1.6.0',
+      summary: { breaking: count('breaking'), warning: count('warning'), info: count('info'), ignored: changes.filter((c) => c.ignored).length },
+      changes,
+    });
+  };
+  const ep = 'com.demo.order.OrderController.create';
+  add('dev', 'order-service', 1_800_000, '2.3.0', '2.4.0', [
+    { level: 'breaking', kind: 'field.removed', endpoint: ep, where: 'response', field: 'data.remark', message: '返回字段被删除:data.remark', old: 'String' },
+    { level: 'info', kind: 'field.added', endpoint: ep, where: 'response', field: 'data.note', message: '新增返回字段:data.note', new: 'String' },
+  ]);
+  add('dev', 'user-service', 7_200_000, '1.1.0', '1.2.0', [
+    { level: 'info', kind: 'endpoint.added', endpoint: 'com.demo.user.UserController.avatar', message: '新增接口:GET /api/users/avatar', new: 'GET /api/users/avatar' },
+  ]);
+  if (multi) {
+    add('prod', 'order-service', 86_400_000, '2.2.0', '2.3.0', [
+      { level: 'warning', kind: 'endpoint.deprecated', endpoint: ep, message: '接口被标记为废弃', old: 'NORMAL', new: 'DEPRECATED' },
+    ]);
   }
 }
 
