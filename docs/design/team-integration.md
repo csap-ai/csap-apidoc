@@ -246,7 +246,7 @@ defer reg.Close()                                           // 先补发监控�
 r.Use(ginadapter.Metrics(reg.Metrics()))                    // chi / echo / fiber 同名;net/http 用 nethttpadapter.Metrics(reg.Metrics(), mux)
 ```
 
-中间件放在最外层(第一个 `Use`),耗时和状态码才包含其它中间件;gin 要放在 `gin.Recovery()` **之前**。`reg.Metrics()` 未开启时返回 nil,适配器拿到 nil 时直接放行。
+中间件放在最外层(第一个 `Use`),耗时和状态码才包含其它中间件;panic 记为 5xx 并照常向外传。`reg.Metrics()` 未开启时返回 nil,适配器拿到 nil 时直接放行。
 
 ### 3.7 版本兼容
 

@@ -6,6 +6,7 @@ csap-apidoc-go 的版本号独立于 Java 版,tag 格式为 `csap-apidoc-go/vX.Y
 
 ### 新增
 
+- **接口监控采集**(团队版 1.6,默认关闭):`team.Options.Metrics` 开启后按接口统计调用次数、错误数和耗时直方图,每分钟上报;五个适配器各加 `Metrics` 中间件。不采集参数和返回内容,团队版不可达时业务不受影响。见 [docs/TEAM.md](docs/TEAM.md)。
 - **echo(v4)、chi(v5)、fiber(v2)适配器** `adapter/echo`、`adapter/chi`、`adapter/fiber`,能力与 gin、net/http 一致:路由声明与未声明路由收集、返回字段过滤、请求校验、文档页 / DevTools / Mock / JSON Schema 挂载、分组。各带示例 `examples/echo-basic`、`chi-basic`、`fiber-basic`。
 - 三个适配器和示例都是**独立的 Go module**,只用 gin / net/http 的项目依赖不变;最低 Go 1.22(chi v5.2.5、echo v4.13.3、fiber v2.52.16 是各适配器声明的最低版本,使用方可以用更新的)。
 - `validate.Validator.Doc()`:返回校验所用的 `Doc`,chi、fiber 适配器用它按请求查找路由。
