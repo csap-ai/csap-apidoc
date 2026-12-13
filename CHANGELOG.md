@@ -12,6 +12,14 @@ are listed here.
 
 ### Added
 
+- **Rust (preview): `csap-apidoc-rust/`, a third implementation.** For axum 0.8: the same
+  `/csap/apidoc` document protocol, `method-field.yaml` rules with hot reload (including the
+  plain-name fallback for single-value parameters), response field filtering and request
+  validation as tower layers. It runs the shared validation golden cases, and its document
+  output is compared line by line with the Go implementation. No docs page, DevTools,
+  database rule sources or actix-web yet; crates are not published. See
+  [csap-apidoc-rust/README.md](csap-apidoc-rust/README.md) for the differences from Java and Go.
+
 - **Team edition: release records and breaking-change alerts.** When a service's API document
   changes, the team server stores a snapshot and compares it with the previous one, using the
   same rules as `csap-apidoc-diff` (ported to Java; both implementations run the same golden

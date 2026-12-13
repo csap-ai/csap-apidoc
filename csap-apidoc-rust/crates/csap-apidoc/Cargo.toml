@@ -1,0 +1,19 @@
+[package]
+name = "csap-apidoc"
+description = "CSAP Apidoc 的 Rust 实现(预览):运行时接口文档、YAML 字段规则、返回字段过滤、请求校验"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+csap-apidoc-derive.workspace = true
+form_urlencoded.workspace = true
+http.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+sha1.workspace = true
+tracing.workspace = true

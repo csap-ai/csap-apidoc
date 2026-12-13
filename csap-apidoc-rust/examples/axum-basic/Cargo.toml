@@ -1,0 +1,13 @@
+[package]
+name = "axum-basic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+axum.workspace = true
+csap-apidoc.workspace = true
+csap-apidoc-axum.workspace = true
+serde.workspace = true
+tokio.workspace = true
