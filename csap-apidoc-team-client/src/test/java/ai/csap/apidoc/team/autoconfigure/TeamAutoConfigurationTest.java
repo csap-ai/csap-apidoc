@@ -12,6 +12,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.mock.env.MockEnvironment;
 
 import ai.csap.apidoc.team.TeamRegistrar;
+import ai.csap.apidoc.team.metrics.JakartaMetricsFilter;
+import ai.csap.apidoc.team.metrics.MetricsCollector;
+import ai.csap.apidoc.team.metrics.MetricsFilter;
 import ai.csap.apidoc.team.autoconfigure.TeamAutoConfiguration.TeamRegistrationStarter;
 
 class TeamAutoConfigurationTest {
@@ -34,6 +37,29 @@ class TeamAutoConfigurationTest {
         p.setUrl(url);
         p.setToken("t");
         return p;
+    }
+
+    @Test
+    void metricsIsOffByDefaultAndAddsNoFilter() {
+        runner.withPropertyValues("csap.apidoc.team.enabled=true", "csap.apidoc.team.url=http://x:1")
+              .run(ctx -> {
+                  assertTrue(ctx.getBeansOfType(MetricsCollector.class).isEmpty());
+                  assertTrue(ctx.getBeansOfType(MetricsFilter.class).isEmpty());
+                  assertTrue(ctx.getBeansOfType(JakartaMetricsFilter.class).isEmpty());
+              });
+        // 只开监控、没开注册:什么都不做
+        runner.withPropertyValues("csap.apidoc.team.metrics.enabled=true")
+              .run(ctx -> assertTrue(ctx.getBeansOfType(MetricsCollector.class).isEmpty()));
+    }
+
+    @Test
+    void metricsFiltersAreCreatedWhenEnabled() {
+        runner.withPropertyValues("csap.apidoc.team.enabled=true", "csap.apidoc.team.url=http://x:1",
+                      "csap.apidoc.team.metrics.enabled=true")
+              .run(ctx -> {
+                  assertEquals(1, ctx.getBeansOfType(MetricsFilter.class).size());
+                  assertEquals(1, ctx.getBeansOfType(JakartaMetricsFilter.class).size());
+              });
     }
 
     @Test

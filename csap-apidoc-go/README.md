@@ -177,6 +177,8 @@ reg := team.Register(ctx, team.Options{
 defer reg.Close() // 发送注销并停止心跳
 ```
 
+接口监控(调用量、错误数、耗时分布,默认关闭)用 `Options.Metrics` 加适配器的 `Metrics` 中间件开启。
+
 详见 [docs/TEAM.md](docs/TEAM.md)。
 
 ## 与 Java 版的关系

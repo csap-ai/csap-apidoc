@@ -12,7 +12,7 @@ import { fmtTime } from '@/utils/format';
 import { t, tDyn } from '@/i18n';
 
 const KINDS: WebhookKind[] = ['GENERIC', 'WECOM', 'DINGTALK', 'FEISHU'];
-const EVENTS = ['change.submitted', 'change.approved', 'change.rejected', 'change.published', 'change.conflict', 'rule.changed_outside', 'service.offline', 'change.commented', 'audit.checkpoint', 'docs.breaking'];
+const EVENTS = ['change.submitted', 'change.approved', 'change.rejected', 'change.published', 'change.conflict', 'rule.changed_outside', 'service.offline', 'change.commented', 'audit.checkpoint', 'docs.breaking', 'metrics.alert'];
 
 export default function WebhooksTab() {
   const { me } = useAuth();

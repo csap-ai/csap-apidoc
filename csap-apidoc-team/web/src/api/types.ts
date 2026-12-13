@@ -538,3 +538,55 @@ export interface DiffIgnore {
   updatedBy: string | null;
   updatedAt: number | null;
 }
+
+// ---------- 接口监控(team-1.6 第 4 节) ----------
+export interface MetricStats {
+  count: number;
+  s4xx: number;
+  s5xx: number;
+  /** 5xx 百分比 */
+  errorRate: number;
+  avgMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+}
+export type MetricPoint = MetricStats & { at: number };
+export type MetricEndpoint = MetricStats & { service: string; method: string; path: string };
+export interface MetricsData {
+  from: number;
+  to: number;
+  stepMillis: number;
+  total: MetricStats;
+  series: MetricPoint[];
+  endpoints: MetricEndpoint[];
+}
+export type MetricKind = 'ERROR_RATE' | 'P95' | 'P99';
+export interface MetricRuleInput {
+  name: string;
+  projectId: number | null;
+  service: string | null;
+  env: string | null;
+  metric: MetricKind;
+  threshold: number;
+  windowMinutes: number;
+  minRequests: number;
+  enabled: boolean;
+}
+export interface MetricRule extends MetricRuleInput {
+  id: number;
+  createdBy: string | null;
+}
+export interface MetricAlert {
+  ruleId: number;
+  ruleName: string;
+  metric: MetricKind;
+  threshold: number;
+  env: string;
+  service: string;
+  method: string;
+  path: string;
+  value: number;
+  since: number;
+}

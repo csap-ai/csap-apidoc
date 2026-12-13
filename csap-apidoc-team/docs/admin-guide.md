@@ -152,6 +152,7 @@
 | `change.commented` | (1.1)有人在修改单上发表评论(修改、删除评论不触发) |
 | `audit.checkpoint` | (1.1)每天 00:05 发送审计链头,用于外部锚定,见 [审计哈希链](audit-chain.md#外部锚定auditcheckpoint) |
 | `docs.breaking` | (1.6)服务的接口文档出现未被忽略的破坏性变更,见 [破坏性变更告警](#破坏性变更告警16) |
+| `metrics.alert` | (1.6)接口监控告警触发或恢复,见 [接口监控](#接口监控16) |
 
 ### 投递与重试
 
@@ -285,6 +286,22 @@ Webhook 地址里常带机器人的凭据(`key`、`access_token`)。界面和接
 - 约好的变更用服务的忽略清单放行,见 [忽略清单](user-guide.md#忽略清单)。
 - 快照存在团队版数据库里(表 `csap_team_doc_snapshot`),每个环境、每个服务保留最近 200 份,用 `csap.team.releases.keep-per-service`(环境变量 `CSAP_TEAM_RELEASES_KEEPPERSERVICE`)调整。服务多、文档大时留意表的大小。
 - 如果服务启动过程中返回过空的接口列表,团队版会记成"接口全部删除",下一次拉取正常后再记一条"新增"。
+
+## 接口监控(1.6)
+
+数据存在团队版自己的数据库里,不需要时序库。
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `csap.team.metrics.minute-retention-days` | 7 | 分钟数据保留天数 |
+| `csap.team.metrics.hour-retention-days` | 90 | 小时数据保留天数 |
+
+- 表:`csap_team_metric_minute`、`csap_team_metric_hour`、`csap_team_metric_rule`、`csap_team_metric_alert`。
+- 容量:分钟表行数约为 `实例数 × 有流量的接口数 × 1440 × 保留天数`。例如 20 个实例、每个 50 个持续有流量的接口、保留 7 天,约 1000 万行;主库吃不消就调短分钟数据保留期。
+- 告警每分钟评估一次。规则的增改删记审计。
+- 监控数据按服务级角色和敏感接口标记过滤(见 [角色与权限](#角色与权限));Webhook 告警里敏感接口只给个数。
+- 删除服务或项目会一并删除对应的监控数据或规则。
+- 达梦、人大金仓的建表脚本未在真实数据库上验证过。
 
 ## 审计保留期
 

@@ -160,7 +160,7 @@ public class WebhookService {
             }
         }
         return !changed ? ev : new WebhookEvent(ev.event(), ev.at(), ev.projectId(), ev.projectName(), ev.changeId(),
-                ev.changeTitle(), ev.author(), items, text, ev.envKey(), ev.envName(), ev.comment(), ev.checkpoint(), ev.release());
+                ev.changeTitle(), ev.author(), items, text, ev.envKey(), ev.envName(), ev.comment(), ev.checkpoint(), ev.release(), ev.alert());
     }
 
     /** 同步发送一次测试消息(不重试),返回投递记录。 */
@@ -289,7 +289,9 @@ public class WebhookService {
     public String link(WebhookEvent ev) {
         String base = props.getPublicUrl();
         String path = ev.changeId() != null ? "/changes/" + ev.changeId()
-                : ev.release() != null ? "/releases/" + ev.release().get("id") : null;
+                : ev.release() != null ? "/releases/" + ev.release().get("id")
+                : ev.alert() != null ? "/monitor?service=" + URLEncoder.encode(ev.items().get(0).get("service"), StandardCharsets.UTF_8)
+                : null;
         if (base == null || base.isBlank() || path == null) {
             return null;
         }
@@ -354,6 +356,11 @@ public class WebhookService {
                     Map<String, Object> release = new LinkedHashMap<>(ev.release());
                     release.put("url", link);
                     m.put("release", release);
+                }
+                if (ev.alert() != null) {
+                    Map<String, Object> alert = new LinkedHashMap<>(ev.alert());
+                    alert.put("url", link);
+                    m.put("alert", alert);
                 }
                 m.put("env", ev.envKey() == null ? null : envMap(ev));
                 m.put("items", ev.items() == null ? List.of() : ev.items());

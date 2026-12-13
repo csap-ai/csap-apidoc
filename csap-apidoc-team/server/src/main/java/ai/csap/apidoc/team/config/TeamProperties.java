@@ -31,6 +31,7 @@ public class TeamProperties {
     private final Webhook webhook = new Webhook();
     private final Presence presence = new Presence();
     private final Releases releases = new Releases();
+    private final Metrics metrics = new Metrics();
     /** 环境定义;空 = 只有一个环境 default(1.0 行为) */
     private List<Environment> environments = new ArrayList<>();
 
@@ -178,6 +179,18 @@ public class TeamProperties {
         public void setKeepPerService(int keepPerService) { this.keepPerService = keepPerService; }
     }
 
+    public static class Metrics {
+        /** 分钟数据保留天数(至少 1) */
+        private int minuteRetentionDays = 7;
+        /** 小时数据保留天数(至少 1) */
+        private int hourRetentionDays = 90;
+
+        public int getMinuteRetentionDays() { return minuteRetentionDays; }
+        public void setMinuteRetentionDays(int minuteRetentionDays) { this.minuteRetentionDays = minuteRetentionDays; }
+        public int getHourRetentionDays() { return hourRetentionDays; }
+        public void setHourRetentionDays(int hourRetentionDays) { this.hourRetentionDays = hourRetentionDays; }
+    }
+
     public static class Presence {
         private int ttlSeconds = 90;
 
@@ -251,6 +264,7 @@ public class TeamProperties {
     public Webhook getWebhook() { return webhook; }
     public Presence getPresence() { return presence; }
     public Releases getReleases() { return releases; }
+    public Metrics getMetrics() { return metrics; }
     public List<Environment> getEnvironments() { return environments; }
     public void setEnvironments(List<Environment> environments) { this.environments = environments == null ? new ArrayList<>() : environments; }
 }

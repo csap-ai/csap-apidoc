@@ -217,7 +217,8 @@ public class ServiceService {
         }
     }
 
-    private Env tokenEnv(TokenPrincipal token) {
+    /** 令牌绑定的环境,没绑定时默认环境。 */
+    public Env tokenEnv(TokenPrincipal token) {
         if (token.envKey() == null) {
             return environments.defaultEnv();
         }

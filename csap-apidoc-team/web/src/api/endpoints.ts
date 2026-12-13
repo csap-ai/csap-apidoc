@@ -167,6 +167,24 @@ export const releaseApi = {
     request<T.DiffIgnore>(`/services/${encodeURIComponent(service)}/diff-ignore`, { method: 'PUT', body: { rules } }),
 };
 
+export interface MetricsQuery {
+  env?: string;
+  projectId?: number;
+  service?: string;
+  method?: string;
+  path?: string;
+  from?: number;
+  to?: number;
+}
+export const metricsApi = {
+  query: (q: MetricsQuery) => request<T.MetricsData>('/metrics', { query: q as Q }),
+  rules: () => request<T.MetricRule[]>('/metrics/rules'),
+  createRule: (b: T.MetricRuleInput) => post<T.MetricRule>('/metrics/rules', b),
+  updateRule: (id: number, b: Partial<T.MetricRuleInput>) => request<T.MetricRule>(`/metrics/rules/${id}`, { method: 'PATCH', body: b }),
+  removeRule: (id: number) => request<void>(`/metrics/rules/${id}`, { method: 'DELETE' }),
+  alerts: () => request<T.MetricAlert[]>('/metrics/alerts'),
+};
+
 export const webhookApi = {
   list: (projectId?: number) => request<T.Webhook[]>('/webhooks', { query: { projectId } }),
   create: (b: T.WebhookInput) => post<T.Webhook>('/webhooks', b),
