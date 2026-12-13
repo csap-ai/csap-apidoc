@@ -40,6 +40,7 @@ jobs:
           cache-dependency-path: |
             csap-apidoc-go/go.sum
             csap-apidoc-go/integration/go.sum
+            csap-apidoc-go/adapter/*/go.sum
 
       - name: gofmt
         if: matrix.go == 'stable'
@@ -58,6 +59,17 @@ jobs:
 
       - name: coverage
         run: go tool cover -func=coverage.out | tail -1
+
+      # echo / chi / fiber 适配器和它们的示例是独立 module,根模块的 ./... 不包含
+      - name: go vet + test (独立适配器模块)
+        run: |
+          set -e
+          for d in adapter/echo adapter/chi adapter/fiber; do
+            echo "== $d"; (cd "$d" && go vet ./... && go test -race ./...)
+          done
+          for d in examples/echo-basic examples/chi-basic examples/fiber-basic; do
+            echo "== $d"; (cd "$d" && go vet ./... && go build -o /dev/null .)
+          done
 
       - name: go vet (integration)
         working-directory: csap-apidoc-go/integration

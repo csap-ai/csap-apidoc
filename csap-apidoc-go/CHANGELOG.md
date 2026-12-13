@@ -4,6 +4,15 @@ csap-apidoc-go 的版本号独立于 Java 版,tag 格式为 `csap-apidoc-go/vX.Y
 
 ## [Unreleased]
 
+### 新增
+
+- **echo(v4)、chi(v5)、fiber(v2)适配器** `adapter/echo`、`adapter/chi`、`adapter/fiber`,能力与 gin、net/http 一致:路由声明与未声明路由收集、返回字段过滤、请求校验、文档页 / DevTools / Mock / JSON Schema 挂载、分组。各带示例 `examples/echo-basic`、`chi-basic`、`fiber-basic`。
+- 三个适配器和示例都是**独立的 Go module**,只用 gin / net/http 的项目依赖不变;最低 Go 1.22(chi v5.2.5、echo v4.13.3、fiber v2.52.16 是各适配器声明的最低版本,使用方可以用更新的)。
+- `validate.Validator.Doc()`:返回校验所用的 `Doc`,chi、fiber 适配器用它按请求查找路由。
+- 适配器一致性场景 `internal/adaptertest`,五个适配器共用。
+
+**发布流程**:除 `csap-apidoc-go/vX.Y.Z` 外,还要在同一提交上打 `csap-apidoc-go/adapter/echo/vX.Y.Z`、`.../adapter/chi/vX.Y.Z`、`.../adapter/fiber/vX.Y.Z`;发版时把三个适配器和示例 `go.mod` 里对本仓库模块的 require 版本改成这个版本号(现在写的是 v1.6.0)。
+
 ## [0.3.1] - 2026-11-27
 
 ### 修复

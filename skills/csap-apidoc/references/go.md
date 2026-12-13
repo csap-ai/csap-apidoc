@@ -1,6 +1,6 @@
-# Go 版(gin、net/http)
+# Go 版(gin、net/http、echo、chi、fiber)
 
-当前版本 v0.3.1,最低 Go 1.22。本文件只适用于 Go 项目;Java 项目见 [java.md](java.md)。共用的 YAML 规则格式见 [yaml-rules.md](yaml-rules.md)。Go 版是仓库 `csap-apidoc-go/` 下的独立 Go 模块,不走 Maven Central。完整说明以官网 <https://apidoc.csap.ai/go/> 和仓库里的 `csap-apidoc-go/examples/`(`gin-basic`、`nethttp-basic`)为准。
+当前版本 v0.3.1,最低 Go 1.22。本文件只适用于 Go 项目;Java 项目见 [java.md](java.md)。共用的 YAML 规则格式见 [yaml-rules.md](yaml-rules.md)。Go 版是仓库 `csap-apidoc-go/` 下的独立 Go 模块,不走 Maven Central。完整说明以官网 <https://apidoc.csap.ai/go/> 和仓库里的 `csap-apidoc-go/examples/`(`gin-basic`、`nethttp-basic`、`echo-basic`、`chi-basic`、`fiber-basic`)为准。
 
 动手前先看项目现状:`go.mod` 里有没有 `github.com/csap-ai/csap-apidoc/csap-apidoc-go`、有没有 `apidoc.New`。
 
@@ -60,6 +60,65 @@ api.GET("/{id}", apidoc.Op("example.UserHandler", "get").Req(GetUserReq{}).Resp(
 ```
 
 `ServeMux` 不能列出已注册的路由,所以只有通过 `nethttpadapter.Mux` 注册的路由才会出现在文档里,过滤和校验中间件也必须用 `m.Use` 注册。路径参数用 `r.PathValue` 取。
+
+## 3.1 echo / chi / fiber(1.6.0 起)
+
+echo、chi、fiber 适配器(1.6.0 起)各是独立的 Go 模块,用哪个装哪个,不用的框架不会进你的依赖:
+
+```bash
+go get github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/echo@v1.6.0   # 或 adapter/chi、adapter/fiber
+```
+
+先看项目用哪个框架和版本:fiber 适配只支持 v2,v3 项目不能用。
+
+**echo(v4)**
+
+```go
+import echoadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/echo"
+
+e := echo.New()
+e.Use(echoadapter.ResponseFilter(doc), echoadapter.RequestValidator(v))
+r := echoadapter.Mount(e, doc)
+api := r.Group("/api/v1/users")
+api.GET("/:id", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+echoadapter.MountDevtools(e, dt)
+```
+
+参数顺序与 echo 一致:业务 handler 在前,路由中间件在后。中间件用 `e.Use` 或路由组的 `Use` 注册,不要用 `e.Pre`。handler 返回 error、由 `HTTPErrorHandler` 写出的错误体不过滤。
+
+**chi(v5)**
+
+```go
+import chiadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/chi"
+
+r := chi.NewRouter()
+r.Use(chiadapter.ResponseFilter(doc), chiadapter.RequestValidator(v)) // chi 要求在注册路由(含 Mount)之前
+m := chiadapter.Mount(r, doc)
+m.Route("/api/v1/users", func(api *chiadapter.Router) {
+    api.Get("/{id}", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+})
+chiadapter.MountDevtools(r, dt)
+```
+
+`Router` 有 `Route/Group/With/Use/Method/Get/Post/Put/Delete/Patch`;已有的子路由用 `m.Wrap(sub, "/挂载路径")` 包装。路径参数的正则约束(`{id:[0-9]+}`)不进文档。
+
+**fiber(v2)**
+
+```go
+import fiberadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/fiber"
+
+app := fiber.New()
+app.Use(fiberadapter.ResponseFilter(doc))
+app.Use(fiberadapter.RequestValidator(v))
+r := fiberadapter.Mount(app, doc)
+api := r.Group("/api/v1/users")
+api.Get("/:id", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+fiberadapter.MountDevtools(app, dt)
+```
+
+中间件可以装在 `app.Use`、路由组或单个路由上。传给 `ShouldFilter`、`OnViolation` 等钩子的 `*http.Request` 是从 fiber 请求转换的副本。`compress` 中间件放在过滤中间件之前(外层);流式响应不过滤;DevTools 的请求体还受 `fiber.Config.BodyLimit`(默认 4MB)限制。fiber v3 需要 Go 1.25 以上,本适配器用 v2。
+
+chi 和 fiber 的路由方法名跟框架一致(`Get/Post`),echo、gin、net/http 适配是 `GET/POST`。
 
 ## 4. 声明接口:`apidoc.Op`
 
@@ -131,7 +190,7 @@ dt, err := devtools.New(doc, devtools.Options{
     Realm: "csap-apidoc devtools",
 })
 ginadapter.MountDevtools(r, dt)         // gin
-// nethttpadapter.MountDevtools(mux, dt) // net/http
+// nethttpadapter.MountDevtools(mux, dt) // net/http;echo / chi / fiber 适配器同名函数
 ```
 
 - **默认不开启**,`Auth` 为空返回 `devtools.ErrNoAuth`。鉴权可用 `BasicAuth`、`Token(header, token)`、`AllowLocal`(只允许本机)、`Any(...)` 组合;`AllowAll` 只用于本机开发。建议只在开发、测试环境或内网开启。
@@ -144,5 +203,5 @@ ginadapter.MountDevtools(r, dt)         // gin
 ## 11. 写完后的检查
 
 1. 启动后访问 `/csap-api.html` 和 `/csap/apidoc`,确认接口和字段。
-2. 对照 `csap-apidoc-go/examples/gin-basic`、`nethttp-basic`(在 `csap-apidoc-go` 目录下 `go run ./examples/gin-basic`)。
+2. 对照 `csap-apidoc-go/examples/gin-basic`、`nethttp-basic`(在 `csap-apidoc-go` 目录下 `go run ./examples/gin-basic`)。echo / chi / fiber 示例是独立模块,进入目录 `go run .`。
 3. 返回里字段不见了:先查该接口有没有返回规则、规则路径是否命中实际字段,再用 `FilterEndpoints` 把该接口设成 `filter.ModeOff` 对比。
