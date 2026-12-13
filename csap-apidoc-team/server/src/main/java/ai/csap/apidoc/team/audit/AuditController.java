@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +28,7 @@ import ai.csap.apidoc.team.common.Json;
 import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.perm.Scope;
 
 /** 审计查询、导出(CSV / JSON,流式,最多 100,000 条)、MCP 调用审计。 */
 @RestController
@@ -57,13 +57,16 @@ public class AuditController {
         this.environments = environments;
     }
 
-    /** 可见项目:查看需要开发及以上,导出需要维护者及以上;管理员为 null(不限)。 */
-    private Set<Long> projects(SessionUser u, Role min) {
-        Set<Long> p = access.projectsWith(u, min);
-        if (p != null && p.isEmpty()) {
+    /** 可见范围:查看需要开发及以上,导出需要维护者及以上(按服务的有效角色);管理员为 null(不限)。 */
+    private AuditVisibility visibility(Scope scope, Role min) {
+        if (scope.admin()) {
+            return null;
+        }
+        AuditVisibility v = AuditVisibility.of(scope, min);
+        if (v.nothing()) {
             throw ApiException.forbidden("没有权限查看审计");
         }
-        return p;
+        return v;
     }
 
     private AuditService.Filter filter(SessionUser u, Role min, Long from, Long to, String actor, Long projectId, String env,
@@ -78,8 +81,10 @@ public class AuditController {
         f.ruleKey = ruleKey;
         f.action = action;
         f.source = source;
-        f.visibleProjects = projects(u, min);
-        if (f.visibleProjects != null && projectId != null && !f.visibleProjects.contains(projectId)) {
+        Scope scope = access.scope(u);
+        f.visibility = visibility(scope, min);
+        if (f.visibility != null && projectId != null && !f.visibility.projects().contains(projectId)
+                && f.visibility.grantedServices().stream().noneMatch(s -> projectId.equals(scope.projectOf(s)))) {
             throw ApiException.forbidden("没有权限查看该项目的审计");
         }
         return f;
@@ -99,13 +104,15 @@ public class AuditController {
 
     @GetMapping("/{id:[0-9]+}")
     public Map<String, Object> get(@org.springframework.web.bind.annotation.PathVariable long id) {
-        SessionUser u = access.user();
-        Set<Long> visible = projects(u, Role.DEVELOPER);
-        Map<String, Object> m = audit.get(id);
-        if (m == null || (visible != null && (m.get("projectId") == null || !visible.contains((Long) m.get("projectId"))))) {
+        AuditService.Filter f = new AuditService.Filter();
+        f.id = id;
+        f.visibility = visibility(access.scope(), Role.DEVELOPER);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) audit.list(f, 1, 1).get("items");
+        if (items.isEmpty()) {
             throw ApiException.notFound("审计记录不存在或无权查看");
         }
-        return m;
+        return items.get(0);
     }
 
     /** 校验审计哈希链(仅管理员);每次校验记一条 audit.verify。 */
@@ -125,17 +132,6 @@ public class AuditController {
         return m;
     }
 
-    private Set<String> visibleServices(Set<Long> projects) {
-        if (projects == null) {
-            return null;
-        }
-        Set<String> out = new LinkedHashSet<>();
-        for (Long id : projects) {
-            out.addAll(db.query("SELECT service FROM csap_team_project_service WHERE project_id = ?", (rs, i) -> rs.getString(1), id));
-        }
-        return out;
-    }
-
     private McpAuditService.Filter mcpFilter(SessionUser u, Role min, Long from, Long to, String service, String caller, String tool) {
         McpAuditService.Filter f = new McpAuditService.Filter();
         f.from = from;
@@ -143,7 +139,18 @@ public class AuditController {
         f.service = service;
         f.caller = caller;
         f.tool = tool;
-        f.visibleServices = visibleServices(projects(u, min));
+        Scope scope = access.scope(u);
+        f.visibleServices = scope.servicesAtLeast(min);
+        if (f.visibleServices != null && f.visibleServices.isEmpty() && scope.projectsAtLeast(min).isEmpty()) {
+            throw ApiException.forbidden("没有权限查看审计");
+        }
+        Map<String, List<String>> hidden = new java.util.LinkedHashMap<>();
+        scope.hiddenByService().forEach((s, apis) -> {
+            if (f.visibleServices.contains(s)) {
+                hidden.put(s, McpAuditService.targetPatterns(apis));
+            }
+        });
+        f.hiddenTargets = hidden;
         return f;
     }
 

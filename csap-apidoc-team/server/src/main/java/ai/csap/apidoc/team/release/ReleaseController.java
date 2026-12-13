@@ -1,6 +1,7 @@
 package ai.csap.apidoc.team.release;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpHeaders;
@@ -20,6 +21,9 @@ import ai.csap.apidoc.team.auth.Role;
 import ai.csap.apidoc.team.auth.SessionUser;
 import ai.csap.apidoc.team.common.ApiException;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.perm.ApiAcl;
+import ai.csap.apidoc.team.perm.DocFilter;
+import ai.csap.apidoc.team.perm.Scope;
 import ai.csap.apidoc.team.service.ServiceService;
 
 /** 发布记录与忽略清单(契约 team-1.6 第 1 节)。按服务当前所属项目判断权限。 */
@@ -52,14 +56,22 @@ public class ReleaseController {
         SessionUser u = access.user();
         // 列表接口不带 env = 全部环境
         String envKey = env == null || env.isBlank() ? null : environments.require(env).key();
-        return releases.list(new ReleaseService.Filter(projectId, envKey, service, level, from, to, access.projectsWith(u, Role.VIEWER)),
+        Scope scope = access.scope(u);
+        return releases.list(new ReleaseService.Filter(projectId, envKey, service, level, from, to, access.projectsWith(u, Role.VIEWER),
+                scope.deniedServices(), scope.hiddenByService()),
                 Math.max(1, page), Math.max(1, Math.min(size, 200)));
     }
 
     @GetMapping("/releases/{id}")
     public Map<String, Object> get(@PathVariable long id) {
         Map<String, Object> m = new LinkedHashMap<>(load(id));
-        m.put("changes", releases.changes(id));
+        List<Map<String, Object>> changes = releases.changes(id);
+        List<ApiAcl> hidden = access.scope().hiddenApis((String) m.get("service"));
+        if (!hidden.isEmpty()) {
+            changes = HiddenEndpoints.filter(changes, hidden);
+            m.put("summary", HiddenEndpoints.summary(changes));
+        }
+        m.put("changes", changes);
         return m;
     }
 
@@ -73,6 +85,10 @@ public class ReleaseController {
         if (body == null) {
             throw ApiException.notFound("快照已被清理");
         }
+        List<ApiAcl> hidden = access.scope().hiddenApis((String) r.get("service"));
+        if (!hidden.isEmpty()) {
+            body = DocFilter.snapshot(body, endpoint -> HiddenEndpoints.hidden(hidden, endpoint));
+        }
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"" + r.get("service") + "-" + r.get("env") + "-" + id + "-" + side + ".snapshot.json\"")
@@ -82,7 +98,13 @@ public class ReleaseController {
     private Map<String, Object> load(long id) {
         access.user();
         Map<String, Object> r = releases.get(id);
-        if (r == null || !access.canViewService(access.user(), (String) r.get("service"))) {
+        Scope scope = access.scope();
+        if (r == null || !(scope.admin() || scope.canView((String) r.get("service")))) {
+            throw ApiException.notFound("发布记录不存在或无权查看");
+        }
+        // 全部差异都看不到的记录,按不存在处理
+        List<ApiAcl> hidden = scope.hiddenApis((String) r.get("service"));
+        if (!hidden.isEmpty() && HiddenEndpoints.filter(releases.changes(id), hidden).isEmpty()) {
             throw ApiException.notFound("发布记录不存在或无权查看");
         }
         return r;
@@ -91,6 +113,9 @@ public class ReleaseController {
     @GetMapping("/services/{service}/diff-ignore")
     public Map<String, Object> ignore(@PathVariable String service) {
         requireService(service);
+        if (!access.scope().hiddenApis(service).isEmpty()) {
+            throw ApiException.forbidden("该服务有对你不可见的接口,无法查看忽略清单");
+        }
         return releases.ignore(service);
     }
 
@@ -100,7 +125,7 @@ public class ReleaseController {
         if (row.projectId() == null) {
             access.admin();
         } else {
-            access.requireRole(row.projectId(), Role.MAINTAINER);
+            access.requireServiceRole(service, Role.MAINTAINER);
         }
         if (!(body.get("rules") instanceof String rules) || rules.length() > MAX_RULES) {
             throw ApiException.validation("rules 必须是字符串,且不超过 " + MAX_RULES + " 字");

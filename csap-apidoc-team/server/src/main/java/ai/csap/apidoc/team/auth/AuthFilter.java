@@ -2,6 +2,7 @@ package ai.csap.apidoc.team.auth;
 
 import java.io.IOException;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -33,7 +34,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class AuthFilter extends OncePerRequestFilter {
 
     public static final String COOKIE = "CSAP_TEAM_SESSION";
-    private static final Set<String> PUBLIC = Set.of("/api/v1/setup/status", "/api/v1/setup", "/api/v1/auth/login");
+    /** 当前会话的登录方式,放在请求属性里 */
+    public static final String LOGIN_METHOD = "csap.team.loginMethod";
+    private static final Set<String> PUBLIC = Set.of("/api/v1/setup/status", "/api/v1/setup", "/api/v1/auth/login",
+            "/api/v1/auth/methods");
+    private static final Pattern PUBLIC_OIDC = Pattern.compile("/api/v1/auth/oidc/[a-z0-9-]{1,32}/(start|callback)");
 
     private final UserService users;
     private final SessionTokens sessions;
@@ -41,15 +46,17 @@ public class AuthFilter extends OncePerRequestFilter {
     private final PasswordService passwords;
     private final ClientIp clientIp;
     private final TeamProperties props;
+    private final LoginPolicy policy;
 
     public AuthFilter(UserService users, SessionTokens sessions, TokenService tokens, PasswordService passwords,
-                      ClientIp clientIp, TeamProperties props) {
+                      ClientIp clientIp, TeamProperties props, LoginPolicy policy) {
         this.users = users;
         this.sessions = sessions;
         this.tokens = tokens;
         this.passwords = passwords;
         this.clientIp = clientIp;
         this.props = props;
+        this.policy = policy;
     }
 
     @Override
@@ -94,7 +101,7 @@ public class AuthFilter extends OncePerRequestFilter {
     }
 
     private void authConsole(HttpServletRequest req, HttpServletResponse res, String path) {
-        boolean isPublic = PUBLIC.contains(path);
+        boolean isPublic = PUBLIC.contains(path) || PUBLIC_OIDC.matcher(path).matches();
         if (!isPublic && !users.initialized()) {
             throw ApiException.setupRequired();
         }
@@ -117,11 +124,14 @@ public class AuthFilter extends OncePerRequestFilter {
         SessionTokens.Claims claims = sessions.verify(token, now);
         if (claims != null) {
             UserService.UserRow row = users.byId(claims.userId());
-            if (row != null && "ACTIVE".equals(row.status()) && passwords.fingerprint(row.passwordHash()).equals(claims.pv())) {
+            if (row != null && "ACTIVE".equals(row.status()) && passwords.fingerprint(row.passwordHash()).equals(claims.pv())
+                    && policy.sessionAllowed(claims.method(), row.username(), "ADMIN".equals(row.orgRole()))) {
+                req.setAttribute(LOGIN_METHOD, claims.method());
                 user = new SessionUser(row.id(), row.username(), row.displayName(), row.orgRole());
                 // 滑动过期:超过 5 分钟就重新签发
                 if (now - claims.issuedAt() > 300_000L) {
-                    addSessionCookie(req, res, sessions.issue(row.id(), claims.pv(), now, ttlMs()));
+                    addSessionCookie(req, res,
+                            sessions.issue(row.id(), claims.pv(), now, ttlMs(), claims.method(), claims.notAfter()));
                 }
             }
         }
@@ -134,6 +144,13 @@ public class AuthFilter extends OncePerRequestFilter {
 
     public long ttlMs() {
         return props.getSessionHours() * 3_600_000L;
+    }
+
+    /** SSO 登录成功:有绝对过期时间,到点要重新走提供方。 */
+    public void startSsoSession(HttpServletRequest req, HttpServletResponse res, UserService.UserRow u, String method) {
+        long now = System.currentTimeMillis();
+        long notAfter = now + props.getAuth().getOidc().getMaxSessionHours() * 3_600_000L;
+        addSessionCookie(req, res, sessions.issue(u.id(), passwords.fingerprint(u.passwordHash()), now, ttlMs(), method, notAfter));
     }
 
     public void addSessionCookie(HttpServletRequest req, HttpServletResponse res, String value) {

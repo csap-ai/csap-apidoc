@@ -23,6 +23,7 @@ public class TeamProperties {
     private int heartbeatSeconds = 30;
     /** 会话滑动过期(小时) */
     private int sessionHours = 12;
+    private final Auth auth = new Auth();
     private final Database database = new Database();
     private final Docs docs = new Docs();
     private final Sync sync = new Sync();
@@ -32,6 +33,93 @@ public class TeamProperties {
     private final Releases releases = new Releases();
     /** 环境定义;空 = 只有一个环境 default(1.0 行为) */
     private List<Environment> environments = new ArrayList<>();
+
+    /** 登录方式(契约 team-1.6 §3) */
+    public static class Auth {
+        /** false = 关闭本地密码登录,只留应急管理员 */
+        private boolean localLogin = true;
+        /** 关闭本地登录后仍可用密码登录的管理员;空 = 任何管理员 */
+        private List<String> emergencyAdmins = new ArrayList<>();
+        private final Oidc oidc = new Oidc();
+
+        public boolean isLocalLogin() { return localLogin; }
+        public void setLocalLogin(boolean localLogin) { this.localLogin = localLogin; }
+        public List<String> getEmergencyAdmins() { return emergencyAdmins; }
+        public void setEmergencyAdmins(List<String> emergencyAdmins) { this.emergencyAdmins = emergencyAdmins == null ? new ArrayList<>() : emergencyAdmins; }
+        public Oidc getOidc() { return oidc; }
+    }
+
+    public static class Oidc {
+        /** SSO 会话最长时间(小时),到点必须重新走提供方 */
+        private int maxSessionHours = 12;
+        private List<Provider> providers = new ArrayList<>();
+
+        public int getMaxSessionHours() { return maxSessionHours; }
+        public void setMaxSessionHours(int maxSessionHours) { this.maxSessionHours = maxSessionHours; }
+        public List<Provider> getProviders() { return providers; }
+        public void setProviders(List<Provider> providers) { this.providers = providers == null ? new ArrayList<>() : providers; }
+    }
+
+    /** 一个 OIDC 提供方。client-secret 只在内存里。 */
+    public static class Provider {
+        private String id;
+        private String name;
+        private String issuer;
+        private String clientId;
+        private String clientSecret;
+        private List<String> scopes = new ArrayList<>(List.of("openid", "profile", "email"));
+        private String usernameClaim = "preferred_username";
+        private String displayNameClaim = "name";
+        private String groupsClaim = "groups";
+        private boolean autoCreate = true;
+        private boolean linkByUsername;
+        private List<String> allowedGroups = new ArrayList<>();
+        private List<String> adminGroups = new ArrayList<>();
+        private List<Mapping> mappings = new ArrayList<>();
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getIssuer() { return issuer; }
+        public void setIssuer(String issuer) { this.issuer = issuer; }
+        public String getClientId() { return clientId; }
+        public void setClientId(String clientId) { this.clientId = clientId; }
+        public String getClientSecret() { return clientSecret; }
+        public void setClientSecret(String clientSecret) { this.clientSecret = clientSecret; }
+        public List<String> getScopes() { return scopes; }
+        public void setScopes(List<String> scopes) { this.scopes = scopes; }
+        public String getUsernameClaim() { return usernameClaim; }
+        public void setUsernameClaim(String usernameClaim) { this.usernameClaim = usernameClaim; }
+        public String getDisplayNameClaim() { return displayNameClaim; }
+        public void setDisplayNameClaim(String displayNameClaim) { this.displayNameClaim = displayNameClaim; }
+        public String getGroupsClaim() { return groupsClaim; }
+        public void setGroupsClaim(String groupsClaim) { this.groupsClaim = groupsClaim; }
+        public boolean isAutoCreate() { return autoCreate; }
+        public void setAutoCreate(boolean autoCreate) { this.autoCreate = autoCreate; }
+        public boolean isLinkByUsername() { return linkByUsername; }
+        public void setLinkByUsername(boolean linkByUsername) { this.linkByUsername = linkByUsername; }
+        public List<String> getAllowedGroups() { return allowedGroups; }
+        public void setAllowedGroups(List<String> allowedGroups) { this.allowedGroups = allowedGroups; }
+        public List<String> getAdminGroups() { return adminGroups; }
+        public void setAdminGroups(List<String> adminGroups) { this.adminGroups = adminGroups; }
+        public List<Mapping> getMappings() { return mappings; }
+        public void setMappings(List<Mapping> mappings) { this.mappings = mappings; }
+    }
+
+    /** 组 → 项目角色 */
+    public static class Mapping {
+        private String group;
+        private String project;
+        private String role;
+
+        public String getGroup() { return group; }
+        public void setGroup(String group) { this.group = group; }
+        public String getProject() { return project; }
+        public void setProject(String project) { this.project = project; }
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+    }
 
     public static class Database {
         /** 启动时缺表就建表 */
@@ -155,6 +243,7 @@ public class TeamProperties {
     public void setHeartbeatSeconds(int heartbeatSeconds) { this.heartbeatSeconds = heartbeatSeconds; }
     public int getSessionHours() { return sessionHours; }
     public void setSessionHours(int sessionHours) { this.sessionHours = sessionHours; }
+    public Auth getAuth() { return auth; }
     public Database getDatabase() { return database; }
     public Docs getDocs() { return docs; }
     public Sync getSync() { return sync; }

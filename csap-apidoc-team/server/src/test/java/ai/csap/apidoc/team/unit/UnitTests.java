@@ -198,7 +198,7 @@ class UnitTests {
     void webhookRequestsFollowEachPlatformFormat() throws Exception {
         TeamProperties props = new TeamProperties();
         props.setPublicUrl("https://t.example.com");
-        WebhookService svc = new WebhookService(null, props);
+        WebhookService svc = new WebhookService(null, props, null);
         WebhookEvent ev = new WebhookEvent("change.published", 1763452800000L, 1L, "订单", 12L, "标题", "张三",
                 List.of(WebhookEvent.item("order-service", "K")), "[订单] 张三 的修改单「标题」已发布(1 条规则)");
         var generic = svc.buildRequest(new WebhookService.Hook(1, 1L, "n", "GENERIC", "http://h/x", "sec", "*", true, 0, 0), ev);
@@ -256,7 +256,8 @@ class UnitTests {
         List<String> expected = List.of("csap_team_setting", "csap_team_user", "csap_team_project", "csap_team_project_service",
                 "csap_team_service_instance", "csap_team_member", "csap_team_token", "csap_team_change", "csap_team_change_item",
                 "csap_team_audit", "csap_team_webhook", "csap_team_webhook_delivery", "csap_team_cursor", "csap_team_service_env",
-                "csap_team_env_instance", "csap_team_comment", "csap_team_doc_snapshot", "csap_team_diff_ignore");
+                "csap_team_env_instance", "csap_team_comment", "csap_team_doc_snapshot", "csap_team_diff_ignore",
+                "csap_team_service_role", "csap_team_api_acl", "csap_team_oidc_identity", "csap_team_oidc_grant");
         String template = Files.readString(Paths.get("schema-template.sql"), StandardCharsets.UTF_8);
         Map<String, String[]> dialects = Map.of(
                 "mysql", new String[] {"LONGTEXT", "id BIGINT AUTO_INCREMENT PRIMARY KEY", " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"},

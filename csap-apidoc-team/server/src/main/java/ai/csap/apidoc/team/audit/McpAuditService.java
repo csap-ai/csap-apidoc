@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 
 import ai.csap.apidoc.team.env.Env;
+import ai.csap.apidoc.team.perm.ApiAcl;
 
 /** 读开源 Java 写入的 {prefix}mcp_audit(团队版不复制数据);表不存在时 available=false。 */
 @Service
@@ -50,6 +51,8 @@ public class McpAuditService {
         public String tool;
         /** 可见服务;null = 不限(管理员) */
         public Set<String> visibleServices;
+        /** 服务 -> 要去掉的 target LIKE 模式;模式为空 = 整个服务的记录都去掉 */
+        public java.util.Map<String, List<String>> hiddenTargets = java.util.Map.of();
     }
 
     private static final RowMapper<Map<String, Object>> ROW = (rs, i) -> {
@@ -86,7 +89,50 @@ public class McpAuditService {
             }
             w.append(')');
         }
+        f.hiddenTargets.forEach((service, patterns) -> {
+            if (patterns.isEmpty()) {
+                w.append(" AND service <> ?");
+                args.add(service);
+                return;
+            }
+            w.append(" AND NOT (service = ? AND (target IS NULL");
+            args.add(service);
+            for (String p : patterns) {
+                w.append(" OR target LIKE ? ESCAPE '!'");
+                args.add(p);
+            }
+            w.append("))");
+        });
         return w.toString();
+    }
+
+    /**
+     * 敏感接口对应的 target("方法 路径",路径可能是实际值、可能带查询串)的 LIKE 模式。路径变量按通配处理,
+     * 前面可能有 context path;宁可多去掉。任何一个接口没记到路径时返回空列表(整个服务隐藏)。
+     */
+    public static List<String> targetPatterns(List<ApiAcl> hidden) {
+        List<String> out = new ArrayList<>();
+        for (ApiAcl a : hidden) {
+            if (a.paths().isEmpty() || a.methods().isEmpty()) {
+                return List.of();
+            }
+            for (String method : a.methods()) {
+                String verb = "ANY".equals(method) ? "%" : like(method);
+                for (String path : a.paths()) {
+                    StringBuilder p = new StringBuilder();
+                    for (String part : path.split("(?<=\\})|(?=\\{)")) {
+                        p.append(part.startsWith("{") && part.endsWith("}") ? "%" : like(part));
+                    }
+                    out.add(verb + " %" + p);
+                    out.add(verb + " %" + p + "?%");
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String like(String s) {
+        return s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     public Map<String, Object> list(Env env, Filter f, int page, int size) {

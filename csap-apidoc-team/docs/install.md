@@ -214,6 +214,10 @@ csap:
 | `trusted-proxies` | 空列表 | 信任其 `X-Forwarded-For` 的代理 IP 或 CIDR。不配置则审计里的 IP 是直连来源 |
 | `heartbeat-seconds` | `30` | 注册接口返回给服务的心跳周期(秒);3 个周期没有心跳视为实例离线 |
 | `session-hours` | `12` | 登录会话的滑动过期时间(小时) |
+| `auth.local-login` | `true` | (1.6)`false` = 关闭本地密码登录,见 [单点登录](sso.md) |
+| `auth.emergency-admins` | 空列表 | (1.6)关闭本地登录后仍可用密码登录的管理员;空 = 任何管理员 |
+| `auth.oidc.providers` | 空列表 | (1.6)OIDC 提供方,字段见 [单点登录](sso.md#配置) |
+| `auth.oidc.max-session-hours` | `12` | (1.6)SSO 会话最长时间(小时),到点重新登录 |
 | `webhook.retry-delay-seconds` | `10, 60, 300` | Webhook 失败后的重试间隔(秒),列表长度即重试次数 |
 | `environments` | 空列表 | (1.1)环境定义,空 = 单环境 `default`。字段和写法见 [多环境与推广](environments.md#配置环境) |
 | `presence.ttl-seconds` | `90` | (1.1)"编辑中"提示多久没续上视为离开(秒) |
@@ -338,7 +342,7 @@ docker run -d --name csap-team -p 8090:8090 \
 4. `create-tables=false` 时不会自动升级,启动失败并提示手工执行升级脚本。
 5. 版本之间如有表结构变更,会在对应版本的发布说明里提供增量脚本和步骤。
 
-**→ 1.6**:表版本从 `2` 升到 `3`,只新增两张表(`csap_team_doc_snapshot`、`csap_team_diff_ignore`),不改已有的表。`create-tables=false` 时先备份,再由 DBA 执行 `META-INF/csap-team/schema/upgrade/3/{dialect}.sql`(源码仓库里在 `server/src/main/resources/META-INF/csap-team/schema/upgrade/3/`);从 1.0 直接升级要先执行 `upgrade/2/`,再执行 `upgrade/3/`。发布记录从升级后开始积累,每个服务第一次拉到的文档是基线。达梦、人大金仓的脚本未在真实库验证。
+**→ 1.6**:表版本从 `2` 升到 `3`,只新增六张表(发布记录 `csap_team_doc_snapshot`、`csap_team_diff_ignore`;细粒度权限 `csap_team_service_role`、`csap_team_api_acl`;单点登录 `csap_team_oidc_identity`、`csap_team_oidc_grant`),不改已有的表。`create-tables=false` 时先备份,再由 DBA 执行 `META-INF/csap-team/schema/upgrade/3/{dialect}.sql`(源码仓库里在 `server/src/main/resources/META-INF/csap-team/schema/upgrade/3/`);从 1.0 直接升级要先执行 `upgrade/2/`,再执行 `upgrade/3/`。发布记录从升级后开始积累,每个服务第一次拉到的文档是基线。达梦、人大金仓的脚本未在真实库验证。
 
 **1.0 → 1.1** 的完整步骤、自动迁移内容、手工升级、审计导出格式变化和回退见 [升级指南](upgrade-1.1.md)。升级时 1.1 会给已有审计封存哈希链,审计很多时启动会多花一些时间。
 

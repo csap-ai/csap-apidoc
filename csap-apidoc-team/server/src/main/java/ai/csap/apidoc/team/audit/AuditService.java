@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 import org.springframework.jdbc.core.RowMapper;
@@ -116,27 +115,19 @@ public class AuditService {
         public String ruleKey;
         public String action;
         public String source;
-        /** 可见项目;null = 全部 */
-        public Set<Long> visibleProjects;
-        /** 限制只读这些项目里的服务(用于 MCP 审计) */
-        public boolean empty() {
-            return visibleProjects != null && visibleProjects.isEmpty();
-        }
-    }
+        /** 只查这一条 */
+        public Long id;
+        /** 可见范围;null = 全部(管理员) */
+        public AuditVisibility visibility;
 
-    private static String inList(Set<Long> ids, List<Object> args) {
-        StringBuilder sb = new StringBuilder("(");
-        boolean first = true;
-        for (Long id : ids) {
-            sb.append(first ? "?" : ", ?");
-            args.add(id);
-            first = false;
+        public boolean empty() {
+            return visibility != null && visibility.nothing();
         }
-        return sb.append(')').toString();
     }
 
     private String where(Filter f, List<Object> args) {
         StringBuilder w = new StringBuilder(" WHERE 1 = 1");
+        if (f.id != null) { w.append(" AND id = ?"); args.add(f.id); }
         if (f.from != null) { w.append(" AND at >= ?"); args.add(f.from); }
         if (f.to != null) { w.append(" AND at <= ?"); args.add(f.to); }
         if (notBlank(f.actor)) { w.append(" AND actor_name = ?"); args.add(f.actor); }
@@ -154,8 +145,8 @@ public class AuditService {
             }
         }
         if (notBlank(f.source)) { w.append(" AND source = ?"); args.add(f.source); }
-        if (f.visibleProjects != null) {
-            w.append(" AND project_id IN ").append(inList(f.visibleProjects, args));
+        if (f.visibility != null) {
+            f.visibility.apply(w, args);
         }
         return w.toString();
     }

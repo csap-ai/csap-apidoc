@@ -1,6 +1,6 @@
 // mock 后端的内存数据库与业务逻辑,行为对照 docs/design/team-1.0.md 与 team-1.1.md。仅开发 / 测试使用。
 import { createTwoFilesPatch } from 'diff';
-import type {
+import type { ApiMinRole, AuthMethods, ServiceRoleOverride,
   AuditRecord, Change, ChangeItem, ChangeStatus, ConflictItem, DocPayload, Env, EnvDiffService, McpAuditRecord, Member, OpenChange, PresenceEntry,
   Project, ProjectRole, ReleaseDetail, DiffIgnore, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
 } from '@/api/types';
@@ -38,6 +38,10 @@ export interface Db {
   members: { projectId: number; userId: number; role: ProjectRole; createdAt: number }[];
   envs: Env[];
   services: ServiceRow[];
+  /** 服务级角色覆盖 */
+  serviceRoles: { service: string; userId: number; role: ServiceRoleOverride }[];
+  /** 敏感接口与规则锁定 */
+  apiAcls: { service: string; apiKey: string; minRole: ApiMinRole | null; rulesLocked: boolean }[];
   svcEnvs: SvcEnvRow[];
   docs: Record<string, DocPayload>;
   /** env → service → ruleKey → 当前规则 */
@@ -56,6 +60,7 @@ export interface Db {
   deliveries: WebhookDelivery[];
   tokens: TokenInfo[];
   sessionUserId: number | null;
+  authMethods: AuthMethods;
 }
 
 const now = () => Date.now();
@@ -63,9 +68,10 @@ export let db: Db = emptyDb();
 
 function emptyDb(scenario: Scenario = 'multi'): Db {
   return {
-    scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
+    scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], serviceRoles: [], apiAcls: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
     comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], releases: [], ignores: {}, deliveries: [], tokens: [],
     sessionUserId: null,
+    authMethods: { localLogin: true, providers: [] },
   };
 }
 const nid = () => ++db.seq;
@@ -293,8 +299,26 @@ export const visibleProjectIds = (u: UserRow): number[] =>
 export function meOf(u: UserRow) {
   return {
     id: u.id, username: u.username, displayName: u.displayName, orgRole: u.orgRole,
-    projects: db.members.filter((m) => m.userId === u.id).map((m) => ({ id: m.projectId, name: db.projects.find((p) => p.id === m.projectId)!.name, role: m.role })),
+    projects: db.members.filter((m) => m.userId === u.id).map((m) => ({
+      id: m.projectId,
+      name: db.projects.find((p) => p.id === m.projectId)!.name,
+      role: m.role,
+      maxServiceRole: db.services.filter((s) => s.projectId === m.projectId).reduce<ProjectRole>((top, s) => {
+        const o = overrideOf(s.service, u.id);
+        return o && o !== 'NONE' && ROLE_RANK[o] > ROLE_RANK[top] ? o : top;
+      }, m.role),
+    })),
   };
+}
+const ROLE_RANK: Record<ProjectRole, number> = { VIEWER: 1, DEVELOPER: 2, MAINTAINER: 3 };
+export const overrideOf = (service: string, userId: number) => db.serviceRoles.find((r) => r.service === service && r.userId === userId)?.role ?? null;
+/** 服务上的有效角色;null = 不可见 */
+export function serviceRole(u: UserRow, row: ServiceRow): ProjectRole | null {
+  if (u.orgRole === 'ADMIN') return 'MAINTAINER';
+  const member = db.members.find((m) => m.projectId === row.projectId && m.userId === u.id)?.role ?? null;
+  if (!member) return null;
+  const o = overrideOf(row.service, u.id);
+  return o === 'NONE' ? null : o ?? member;
 }
 export const publicUser = ({ password: _p, ...u }: UserRow): User => u;
 
@@ -354,6 +378,7 @@ export function serviceOut(row: ServiceRow, envKey?: string | null): ServiceInfo
   const mine = db.svcEnvs.filter((x) => x.service === row.service).sort((a, b) => db.envs.findIndex((e) => e.key === a.env) - db.envs.findIndex((e) => e.key === b.env));
   const cur = mine.find((x) => x.env === k);
   return {
+    myRole: serviceRole(currentUser(), row) ?? undefined,
     service: row.service, projectId: row.projectId, projectName: row.projectId ? db.projects.find((p) => p.id === row.projectId)?.name ?? null : null,
     baseUrl: cur?.baseUrl ?? null, docPath: cur?.docPath ?? '/csap/apidoc', language: row.language, frameworkVersion: row.frameworkVersion,
     source: cur?.source ?? mine[0]?.source ?? 'MANUAL', status: cur?.status ?? 'OFFLINE', instances: cur?.instances ?? 0, lastSeenAt: cur?.lastSeenAt ?? null, lastFetchedAt: cur?.lastFetchedAt ?? null,

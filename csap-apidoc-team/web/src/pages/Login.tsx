@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
+import { authApi } from '@/api/endpoints';
+import { useLoad } from '@/utils/useLoad';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { Alert, Button, Card, Divider, Form, Input, Space, Typography } from 'antd';
 import { useAuth } from '@/auth/AuthContext';
 import { ApiError } from '@/api/client';
-import { t } from '@/i18n';
+import { t, tDyn } from '@/i18n';
 
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
@@ -28,7 +30,13 @@ export default function Login() {
   const [sp] = useSearchParams();
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [emergency, setEmergency] = useState(false);
+  const methods = useLoad(() => authApi.methods(), [], { silent: true });
   const redirect = safeRedirect(sp.get('redirect'));
+  const ssoError = sp.get('ssoError');
+  const providers = methods.data?.providers ?? [];
+  // 读不到登录方式时仍给出密码表单
+  const showForm = methods.data?.localLogin !== false || emergency;
 
   if (initialized === false) return <Navigate to="/setup" replace />;
   if (me) return <Navigate to={redirect} replace />;
@@ -51,12 +59,24 @@ export default function Login() {
     <AuthShell>
       <Card style={{ width: 380 }}>
         <Typography.Title level={4}>{t('login.title')}</Typography.Title>
+        {ssoError && !err && <Alert type="error" showIcon message={tDyn('login.ssoError', ssoError) === ssoError ? t('login.ssoError.provider') : tDyn('login.ssoError', ssoError)} style={{ marginBottom: 16 }} />}
         {err && <Alert type="error" showIcon message={err} style={{ marginBottom: 16 }} />}
-        <Form layout="vertical" onFinish={submit} requiredMark={false}>
+        {!!providers.length && (
+          <Space direction="vertical" style={{ width: '100%' }}>
+            {providers.map((p) => (
+              <Button key={p.id} block href={authApi.oidcStartUrl(p.id, redirect)}>{t('login.sso', { name: p.name })}</Button>
+            ))}
+          </Space>
+        )}
+        {!!providers.length && showForm && <Divider plain>{t('login.orPassword')}</Divider>}
+        {methods.data?.localLogin === false && !emergency && (
+          <Button type="link" block style={{ marginTop: 8 }} onClick={() => setEmergency(true)}>{t('login.emergency')}</Button>
+        )}
+        {showForm && <Form layout="vertical" onFinish={submit} requiredMark={false}>
           <Form.Item name="username" label={t('login.username')} rules={[{ required: true, message: t('common.required') }]}><Input autoFocus autoComplete="username" /></Form.Item>
           <Form.Item name="password" label={t('login.password')} rules={[{ required: true, message: t('common.required') }]}><Input.Password autoComplete="current-password" /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={busy}>{t('login.submit')}</Button>
-        </Form>
+        </Form>}
       </Card>
     </AuthShell>
   );
