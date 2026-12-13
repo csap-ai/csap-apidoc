@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """接口监控验收:团队版 + Spring Boot 2 / Spring Boot 3 / Go(gin)示例服务,用 ab 压测,
-比对团队版的统计和 ab 的结果(次数、错误数要完全一致,平均值和 P50/P95/P99 误差 <= 1%),
+比对团队版的统计和 ab 的结果(次数、错误数要完全一致,平均值和 P50 误差 <= 1%,
+P95/P99 误差 <= 1% + 该耗时处一个直方图桶宽(见 docs/design/team-integration.md 3.2;400 ms 处约 1%)),
 并检查关闭采集时不上报、团队版不可达时业务正常。
 
     python3 scripts/metrics-acceptance/run.py            # 在仓库根目录执行
@@ -29,6 +30,19 @@ ROOT = HERE.parent.parent
 MAVEN_FLAGS = os.environ.get("MAVEN_FLAGS", "-o").split()
 DEPENDENCY_PLUGIN = "org.apache.maven.plugins:maven-dependency-plugin:3.7.0"
 TOLERANCE = 0.01
+
+
+def bucket_width_ms(ms):
+    """协议 3.2 的对数线性分桶在该耗时(毫秒)处的桶宽(毫秒)。"""
+    v = int(ms * 1000)
+    if v < 128:
+        return 0.001
+    return (1 << (v.bit_length() - 1 - 6)) / 1000
+
+
+def tolerance(metric, ms):
+    """平均值、P50 <= 1%;P95 / P99 是尾部,再放宽一个桶宽(直方图精度 + ab 在客户端计时的尾部差异)。"""
+    return TOLERANCE + (bucket_width_ms(ms) / ms if metric in ("p95", "p99") else 0)
 ROUNDS = 5
 BATCH = 30000
 
@@ -214,7 +228,7 @@ def main():
             for mine, key in (("avg", "avgMs"), ("p50", "p50Ms"), ("p95", "p95Ms"), ("p99", "p99Ms")):
                 diff = (s[key] - a[mine]) / a[mine]
                 gaps.append(a[mine] - s[key])
-                check(abs(diff) <= TOLERANCE, f"{name} {route}: {mine} ab {a[mine]} 团队版 {s[key]} ({diff:+.2%})")
+                check(abs(diff) <= tolerance(mine, a[mine]), f"{name} {route}: {mine} ab {a[mine]} 团队版 {s[key]} ({diff:+.2%},容差 {tolerance(mine, a[mine]):.2%})")
                 cells.append(f"{a[mine]:.1f} / {s[key]:.1f} ({diff:+.2%})")
             print(f"| {name} | `{route}` | {a['count']} / {s['count']} | {s['s4xx']} / {s['s5xx']} | " + " | ".join(cells) + " |", flush=True)
 
