@@ -136,3 +136,93 @@ csap:
     releases:
       keep-per-service: 200   # 每个环境、每个服务保留的快照数
 ```
+
+## 4. API 监控(T4)
+
+服务侧按分钟汇总每个接口的调用次数、错误数和耗时直方图上报,团队版存在主库里,提供页面和阈值告警。服务侧默认关闭。**采集端行为、上报请求、分桶算法、失败处理以仓库 `docs/design/team-integration.md` 第 3 节为准**,本节只写团队版。
+
+### 4.1 表结构(并入 schema 版本 3)
+
+| 表 | 列 | 说明 |
+|---|---|---|
+| `csap_team_metric_minute` | `env_key`, `service`, `instance_key`(`instanceId#bootId`), `minute_at`, `endpoint_hash`(`method path` 的 SHA-256), `method`, `path`, `req_count`, `s4xx`, `s5xx`, `sum_us`, `max_us`, `hist`(文本 `桶号:次数,…`);主键前 5 列 | 分钟数据,按实例分开存,重复上报覆盖;索引 (`service`,`minute_at`)、(`minute_at`) |
+| `csap_team_metric_hour` | `env_key`, `service`, `hour_at`, `endpoint_hash`, `method`, `path`, 同上的计数列与 `hist`;主键前 4 列 | 小时数据,跨实例合并;索引 (`service`,`hour_at`)、(`hour_at`) |
+| `csap_team_metric_rule` | `id`, `name`, `project_id` 可空, `service` 可空, `env_key` 可空, `metric`, `threshold_value`, `window_minutes`, `min_requests`, `enabled`, `created_by`, `created_at`, `updated_at` | 告警规则 |
+| `csap_team_metric_alert` | `rule_id`, `env_key`, `service`, `endpoint_hash`, `method`, `path`, `value_now`, `since_at`;主键前 4 列 | 正在告警的接口,有行 = 告警中 |
+
+### 4.2 降采样与保留
+
+- 团队版只收 `now - 2h` 到 `now + 5min` 的窗口,所以结束超过 2 小时的整点小时数据不会再变。
+- 每 5 分钟把这类小时从分钟表汇总进小时表(每小时一个事务,先删后插,可重复执行),进度记在 `csap_team_setting` 的 `metrics.rollup.until`。
+- 分钟数据保留 `minute-retention-days`(默认 7 天),小时数据保留 `hour-retention-days`(默认 90 天),按时间删除。汇总进度落后时(团队版停机后)不删还没汇总的分钟数据。
+- 删除服务时删它的监控数据;只删某个环境的地址时删该环境的。
+
+### 4.3 接口(控制台 `/api/v1`)
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/metrics?env=&projectId=&service=&method=&path=&from=&to=` | 汇总、时间序列、接口明细。`env` 省略 = 全部环境;`from`/`to` 毫秒,默认最近 1 小时,最长 90 天 |
+| GET | `/metrics/rules` | 能看到的告警规则 |
+| POST / PATCH / DELETE | `/metrics/rules[/{id}]` | `{"name","projectId","service","env","metric","threshold","windowMinutes","minRequests","enabled"}` |
+| GET | `/metrics/alerts` | 正在告警的接口 |
+
+`GET /metrics` 返回:
+
+```json
+{"from":1797000000000,"to":1797003600000,"stepMillis":60000,
+ "total":{"count":1200,"s4xx":3,"s5xx":6,"errorRate":0.5,"avgMs":41.2,"p50Ms":30.1,"p95Ms":120.5,"p99Ms":310.0,"maxMs":502.3},
+ "series":[{"at":1797000000000,"count":20,"s4xx":0,"s5xx":0,"errorRate":0.0,"p95Ms":118.0,"p99Ms":121.0}],
+ "endpoints":[{"service":"order-service","method":"GET","path":"/orders/{id}","count":800,"s4xx":0,"s5xx":6,"errorRate":0.75,"avgMs":40.0,"p50Ms":30.1,"p95Ms":119.0,"p99Ms":300.0,"maxMs":502.3}]}
+```
+
+- `errorRate` 是 5xx 占比(百分数);4xx 单列,不算进错误率。
+- 时间范围不超过 24 小时且都在分钟数据保留期内时用分钟数据;否则汇总进度之前用小时数据、之后用分钟数据(两段不重叠)。
+- `stepMillis`:范围 ≤2h 为 1 分钟,≤12h 为 5 分钟,≤24h 为 15 分钟,≤7d 为 1 小时,≤31d 为 6 小时,更长为 1 天。用到小时数据时至少 1 小时。
+- `endpoints` 按调用量取前 500 个;页面上的"慢接口排行"是同一份数据按 P95 / P99 排序。
+
+### 4.4 告警
+
+- 指标 `ERROR_RATE`(5xx 百分比,0–100)、`P95`、`P99`(毫秒)。超过阈值(严格大于)告警。
+- 范围:`projectId` 空 = 所有项目(只有管理员能建),`service` 空 = 项目下所有服务,`env` 空 = 所有环境。**按接口逐个判断**。
+- 每分钟评估一次,看最近 `windowMinutes`(1–60,默认 5)个完整分钟,截止到上一分钟之前(留一分钟给上报)。窗口内请求数少于 `minRequests`(默认 20)的接口保持原状态。
+- 进入告警发一次,恢复发一次,持续超标不重复发。窗口内完全没有请求时静默清除告警状态。删除或停用规则时清除它的状态,不发恢复。
+- Webhook 事件 `metrics.alert`:同一规则、环境、服务在一次评估里合并成一条。订阅方式同其它事件。
+
+```json
+{"event":"metrics.alert","at":1797000000000,"project":{"id":1,"name":"订单"},"change":null,
+ "env":{"key":"prod","name":"生产"},
+ "items":[{"service":"order-service","ruleKey":null}],
+ "alert":{"state":"firing","ruleId":3,"ruleName":"订单慢接口","metric":"P95","threshold":500,"windowMinutes":5,
+          "endpoints":[{"method":"GET","path":"/orders/{id}","value":812.4,"requests":340}],
+          "url":"https://team.example.com/monitor?service=order-service"},
+ "text":"[订单 / 生产] 服务 order-service 告警:订单慢接口(P95 > 500 ms)\n- GET /orders/{id}:812.4 ms,340 次请求"}
+```
+
+`state` 为 `firing` 或 `resolved`;`endpoints` 最多 20 条。
+
+### 4.5 权限与审计
+
+| 能力 | 管理员 | 维护者 | 开发 | 只读 |
+|---|---|---|---|---|
+| 看监控数据、告警、规则 | 全部 | 所在项目 | 所在项目 | 所在项目 |
+| 增改删告警规则 | ✓ | 所在项目的规则 | ✗ | ✗ |
+
+未分配项目的服务只有管理员能看。全局规则所有登录用户可见。审计动作 `metric_rule.create` / `metric_rule.update` / `metric_rule.delete`(来源 `CONSOLE`)。上报本身不写审计。
+
+> 与 T2 细粒度权限合并后:监控数据的可见范围应跟随服务 / 接口的可见性过滤。
+
+### 4.6 配置与容量
+
+```yaml
+csap:
+  team:
+    metrics:
+      minute-retention-days: 7
+      hour-retention-days: 90
+```
+
+分钟表行数约为 `实例数 × 有流量的接口数 × 1440 × 保留天数`。例如 20 个实例、每个 50 个持续有流量的接口、保留 7 天,约 1000 万行;超出主库承受能力时调短 `minute-retention-days`。
+
+### 4.7 前端
+
+菜单"接口监控"(`/monitor`):时间范围(1 小时 / 6 小时 / 24 小时 / 7 天 / 30 天 / 90 天),按项目、服务筛选,跟随当前环境;汇总指标、调用量 / 错误率 / P95·P99 趋势图、接口明细表(按调用量、错误率、P95、P99 排序,即慢接口排行),点接口看它自己的趋势;告警页签管理规则、查看正在告警的接口。Webhook 事件列表增加 `metrics.alert`。
