@@ -105,16 +105,16 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
         if (type.includes('int') || type.includes('long') || type.includes('short') ||
             type.includes('byte') || type.includes('number') || type.includes('double') ||
             type.includes('float') || type.includes('bigdecimal') || type.includes('biginteger')) {
-            return {icon: <NumberOutlined/>, color: '#52c41a'}
+            return {icon: <NumberOutlined/>, color: 'var(--dt-success-text)'}
         }
 
         if (type.includes('boolean') || type.includes('bool')) {
-            return {icon: <CheckSquareOutlined/>, color: '#fa8c16'}
+            return {icon: <CheckSquareOutlined/>, color: 'var(--dt-warning-text)'}
         }
 
         if (type.includes('date') || type.includes('time') || type.includes('localdate') ||
             type.includes('localdatetime') || type.includes('timestamp')) {
-            return {icon: <CalendarOutlined/>, color: '#722ed1'}
+            return {icon: <CalendarOutlined/>, color: 'var(--dt-purple)'}
         }
 
         if (type.includes('list') || type.includes('array') || type.includes('collection') ||
@@ -126,7 +126,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
             return {icon: <FileOutlined/>, color: '#eb2f96'}
         }
 
-        return {icon: <FieldStringOutlined/>, color: '#1890ff'}
+        return {icon: <FieldStringOutlined/>, color: 'var(--dt-primary-text)'}
     }
 
     // 递归解析参数，处理$ref引用、children结构和childrenField
@@ -1176,17 +1176,17 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
             const {icon, color} = getFieldIcon(field.dataType)
 
             // 确定边框和背景颜色
-            let borderColor = '#e8e8e8'
-            let background = '#fff'
+            let borderColor = 'var(--csap-split)'
+            let background = 'var(--csap-bg-primary)'
             let opacity = 1
 
             if (isAdded) {
-                borderColor = '#52c41a'
-                background = '#f6ffed'
+                borderColor = 'var(--dt-success-border)'
+                background = 'var(--dt-success-bg)'
                 opacity = 0.7
             } else if (isPartial) {
-                borderColor = '#faad14'
-                background = '#fffbe6'
+                borderColor = 'var(--dt-warning-border)'
+                background = 'var(--dt-warning-bg)'
                 opacity = 0.85
             }
 
@@ -1225,7 +1225,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                             style={{
                                                 cursor: 'pointer',
                                                 fontSize: 12,
-                                                color: '#666',
+                                                color: 'var(--csap-text-secondary)',
                                                 width: 12,
                                                 display: 'inline-block',
                                                 flexShrink: 0
@@ -1263,7 +1263,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
 
                                     <div style={{display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1, overflow: 'hidden'}}>
                                         <Tooltip title={field.name}>
-                                            <span style={{fontWeight: 600, fontSize: 14, color: '#333', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                                            <span style={{fontWeight: 600, fontSize: 14, color: 'var(--csap-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
                                                 {field.name}
                                             </span>
                                         </Tooltip>
@@ -1271,7 +1271,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                             <Tooltip title={field.value}>
                                                 <span style={{
                                                     fontSize: 12,
-                                                    color: '#999',
+                                                    color: 'var(--dt-text-hint)',
                                                     whiteSpace: 'nowrap',
                                                     overflow: 'hidden',
                                                     textOverflow: 'ellipsis',
@@ -1421,7 +1421,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
             }),
             render: (text) => (
                 <Tooltip title={text || '无备注'}>
-          <span style={{color: text ? '#666' : '#ccc', fontSize: '12px'}}>
+          <span style={{color: text ? 'var(--csap-text-secondary)' : 'var(--csap-text-tertiary)', fontSize: '12px'}}>
             {text || '无'}
           </span>
                 </Tooltip>
@@ -1469,7 +1469,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
         <Modal
             title={
                 <Space>
-                    <DatabaseOutlined style={{color: '#52c41a'}}/>
+                    <DatabaseOutlined style={{color: 'var(--dt-success-text)'}}/>
                     <span>返回参数管理</span>
                 </Space>
             }
@@ -1489,7 +1489,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
             {currentMethod && currentController && (
                 <Card
                     size="small"
-                    style={{
+                    className="dt-gradient" style={{
                         marginBottom: 8,
                         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                         border: 'none',
@@ -1556,28 +1556,28 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
             )}
 
             {loading ? (
-                <div style={{textAlign: 'center', padding: '100px 0', color: '#999'}}>
+                <div style={{textAlign: 'center', padding: '100px 0', color: 'var(--dt-text-hint)'}}>
                     <DatabaseOutlined style={{fontSize: 64, marginBottom: 16}}/>
                     <div>加载中...</div>
                 </div>
             ) : !selectedParam ? (
                 <div style={{
                     minHeight: '550px',
-                    border: '2px dashed #d9d9d9',
+                    border: '2px dashed var(--csap-border)',
                     borderRadius: '8px',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+                    background: 'var(--dt-hint-bg)',
                     gap: 20
                 }}>
-                    <DatabaseOutlined style={{fontSize: 64, color: '#bbb'}}/>
+                    <DatabaseOutlined style={{fontSize: 64, color: 'var(--csap-text-tertiary)'}}/>
                     <div style={{textAlign: 'center'}}>
-                        <div style={{fontSize: 18, fontWeight: 500, color: '#666', marginBottom: 8}}>
+                        <div style={{fontSize: 18, fontWeight: 500, color: 'var(--csap-text-secondary)', marginBottom: 8}}>
                             暂无返回参数
                         </div>
-                        <div style={{fontSize: 14, color: '#999'}}>
+                        <div style={{fontSize: 14, color: 'var(--dt-text-hint)'}}>
                             该方法没有配置返回参数信息
                         </div>
                     </div>
@@ -1587,15 +1587,15 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                     height: '100%',
                     minHeight: '650px',
                     maxHeight: 'calc(100vh - 180px)',
-                    border: '2px solid #f0f0f0',
+                    border: '2px solid var(--csap-split)',
                     borderRadius: '8px',
-                    background: '#fff',
+                    background: 'var(--csap-bg-primary)',
                     display: 'flex',
                     flexDirection: 'column',
                     overflow: 'hidden'
                 }}>
                     {/* 返回参数信息头部 */}
-                    <div style={{
+                    <div className="dt-gradient" style={{
                         padding: '10px 14px',
                         background: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
                         borderRadius: '6px 6px 0 0',
@@ -1670,9 +1670,9 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                         {/* 可选字段库 */}
                         <div style={{
                             width: '25%',
-                            border: '1px solid #f0f0f0',
+                            border: '1px solid var(--csap-split)',
                             borderRadius: '6px',
-                            background: '#fafafa',
+                            background: 'var(--csap-bg-muted)',
                             padding: '12px',
                             display: 'flex',
                             flexDirection: 'column',
@@ -1680,9 +1680,9 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                         }}>
                             <div style={{marginBottom: 10, flexShrink: 0}}>
                                 <Space direction="vertical" style={{width: '100%'}} size={8}>
-                                    <div style={{fontWeight: 600, fontSize: 13, color: '#333', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                                    <div style={{fontWeight: 600, fontSize: 13, color: 'var(--csap-text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                                         <Space>
-                                            <DatabaseOutlined style={{color: '#52c41a'}}/>
+                                            <DatabaseOutlined style={{color: 'var(--dt-success-text)'}}/>
                                             可选字段库
                                             {filteredFields.length > 0 && (
                                                 <>
@@ -1696,7 +1696,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                             )}
                                         </Space>
                                         <Space size={4}>
-                                            <span style={{fontSize: 12, color: '#666'}}>显示类型</span>
+                                            <span style={{fontSize: 12, color: 'var(--csap-text-secondary)'}}>显示类型</span>
                                             <Switch
                                                 size="small"
                                                 checked={showDataType}
@@ -1749,7 +1749,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                 minHeight: 0,
                                 overflowY: 'auto',
                                 overflowX: 'hidden',
-                                background: '#fff',
+                                background: 'var(--csap-bg-primary)',
                                 borderRadius: '4px',
                                 padding: '8px'
                             }}>
@@ -1757,7 +1757,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                     <div style={{
                                         textAlign: 'center',
                                         padding: '30px 0',
-                                        color: '#999',
+                                        color: 'var(--dt-text-hint)',
                                         fontSize: '13px'
                                     }}>
                                         加载中...
@@ -1780,9 +1780,9 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                             height: '100%',
                             maxHeight: 'calc(100vh - 220px)',
                             minHeight: 0,
-                            border: '1px solid #f0f0f0',
+                            border: '1px solid var(--csap-split)',
                             borderRadius: '6px',
-                            background: '#fff',
+                            background: 'var(--csap-bg-primary)',
                             padding: '12px',
                             display: 'flex',
                             flexDirection: 'column',
@@ -1793,9 +1793,9 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                 flexShrink: 0
                             }}>
                                 <Space direction="vertical" style={{width: '100%'}} size={8}>
-                                    <div style={{fontWeight: 600, fontSize: 13, color: '#333'}}>
+                                    <div style={{fontWeight: 600, fontSize: 13, color: 'var(--csap-text-primary)'}}>
                                         <Space>
-                                            <FieldStringOutlined style={{color: '#52c41a'}}/>
+                                            <FieldStringOutlined style={{color: 'var(--dt-success-text)'}}/>
                                             已选字段配置
                                             {selectedFields.length > 0 && (
                                                 <Tag color="green" style={{fontSize: '11px'}}>
@@ -1868,7 +1868,7 @@ const ResponseParamModal = forwardRef<ResponseParamModalRef>((_props, ref) => {
                                             <Empty
                                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                 description={
-                                                    <span style={{color: '#999'}}>
+                                                    <span style={{color: 'var(--dt-text-hint)'}}>
                                 {selectedFieldsSearchText ? '未找到匹配的字段' : '👈 从左侧选择字段添加'}
                               </span>
                                                 }

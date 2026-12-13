@@ -1,6 +1,6 @@
 .mcp-container {
   padding: 16px 20px;
-  background: #f0f2f5;
+  background: var(--dt-bg-page);
   min-height: calc(100vh - 84px);
 
   .mcp-header {
@@ -14,7 +14,7 @@
     h2 {
       margin: 0 0 4px;
       font-size: 20px;
-      color: #1f1f1f;
+      color: var(--csap-text-primary);
     }
   }
 
@@ -51,7 +51,7 @@
   }
 
   .mcp-row-on > td {
-    background: #f6ffed;
+    background: var(--dt-success-bg);
   }
 
   .mcp-mono {
@@ -63,7 +63,7 @@
     max-width: 760px;
 
     .mcp-radio-desc {
-      color: #8c8c8c;
+      color: var(--dt-text-hint);
       font-size: 13px;
       margin-top: 2px;
       white-space: normal;
@@ -90,8 +90,9 @@
     flex: 1;
     margin: 0;
     padding: 10px 12px;
-    background: #1f1f1f;
-    color: #f0f0f0;
+    background: var(--dt-code-bg);
+    color: var(--dt-code-text);
+    border: 1px solid var(--csap-split);
     border-radius: 6px;
     font-family: Menlo, Consolas, monospace;
     font-size: 12px;

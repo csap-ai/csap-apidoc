@@ -1,9 +1,9 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { ConfigProvider } from 'antd'
-import zhCN from 'antd/locale/zh_CN'
+import { ThemeProvider } from './theme/ThemeContext'
 import 'normalize.css/normalize.css'
+import './styles/theme.scss'
 import './styles/index.scss'
 import App from './App'
 
@@ -43,11 +43,11 @@ if (!root) {
 try {
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
-      <ConfigProvider locale={zhCN}>
+      <ThemeProvider>
         <BrowserRouter basename="/devtools-ui">
           <App />
         </BrowserRouter>
-      </ConfigProvider>
+      </ThemeProvider>
     </React.StrictMode>,
   )
   console.log('%c✅ React rendered successfully', 'color: green; font-size: 16px;')

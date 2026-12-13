@@ -75,7 +75,7 @@ const DragHandle: React.FC = () => {
       {...dragHandle?.listeners}
       style={{ cursor: 'move', padding: '4px 0', display: 'inline-block' }}
     >
-      <MenuOutlined style={{ color: '#999', fontSize: 16 }} />
+      <MenuOutlined style={{ color: 'var(--dt-text-hint)', fontSize: 16 }} />
     </div>
   )
 }
@@ -489,7 +489,7 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
               style={{
                 fontFamily: 'monospace',
                 fontSize: '12px',
-                backgroundColor: isBuiltIn ? '#f5f5f5' : '#fff'
+                backgroundColor: isBuiltIn ? 'var(--csap-fill-strong)' : 'var(--csap-bg-primary)'
               }}
             />
             {!isBuiltIn && (
@@ -593,7 +593,7 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
       <Drawer
         title={
           <Space>
-            <SafetyOutlined style={{ color: '#fa8c16' }} />
+            <SafetyOutlined style={{ color: 'var(--dt-warning-text)' }} />
             <span>字段验证规则管理</span>
           </Space>
         }
@@ -612,7 +612,7 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
         }
         destroyOnClose
       >
-        <div style={{
+        <div className="dt-gradient" style={{
           marginBottom: 16,
           padding: '12px 16px',
           background: 'linear-gradient(135deg, #fa8c16 0%, #faad14 100%)',
@@ -698,7 +698,7 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
                 },
               }}
               style={{
-                background: '#fff',
+                background: 'var(--csap-bg-primary)',
                 borderRadius: '8px'
               }}
             />
@@ -729,7 +729,7 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
       <Modal
         title={
           <Space>
-            <ThunderboltOutlined style={{ color: '#1890ff' }} />
+            <ThunderboltOutlined style={{ color: 'var(--dt-primary-text)' }} />
             <span>测试验证规则</span>
           </Space>
         }
@@ -747,39 +747,39 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
           <div style={{
             marginBottom: 20,
             padding: 16,
-            background: '#f5f7fa',
+            background: 'var(--csap-bg-muted)',
             borderRadius: 8,
-            border: '1px solid #e4e7ed'
+            border: '1px solid var(--csap-split)'
           }}>
             <Space direction="vertical" size={8} style={{ width: '100%' }}>
               <div>
-                <span style={{ color: '#666', fontWeight: 500 }}>描述：</span>
-                <span style={{ color: '#333' }}>{currentTestRule?.descr || '无描述'}</span>
+                <span style={{ color: 'var(--csap-text-secondary)', fontWeight: 500 }}>描述：</span>
+                <span style={{ color: 'var(--csap-text-primary)' }}>{currentTestRule?.descr || '无描述'}</span>
               </div>
               <div>
-                <span style={{ color: '#666', fontWeight: 500 }}>正则表达式：</span>
+                <span style={{ color: 'var(--csap-text-secondary)', fontWeight: 500 }}>正则表达式：</span>
                 <code style={{
                   padding: '2px 8px',
-                  background: '#fff',
-                  border: '1px solid #ddd',
+                  background: 'var(--csap-bg-primary)',
+                  border: '1px solid var(--csap-split)',
                   borderRadius: 4,
                   fontFamily: 'monospace',
                   fontSize: 12,
-                  color: '#e03e2d'
+                  color: 'var(--dt-danger-text)'
                 }}>
                   {currentTestRule?.pattern}
                 </code>
               </div>
               <div>
-                <span style={{ color: '#666', fontWeight: 500 }}>错误消息：</span>
-                <span style={{ color: '#333' }}>{currentTestRule?.message || '无'}</span>
+                <span style={{ color: 'var(--csap-text-secondary)', fontWeight: 500 }}>错误消息：</span>
+                <span style={{ color: 'var(--csap-text-primary)' }}>{currentTestRule?.message || '无'}</span>
               </div>
             </Space>
           </div>
 
           {/* 测试输入 */}
           <div style={{ marginBottom: 16 }}>
-            <div style={{ marginBottom: 8, color: '#333', fontWeight: 500 }}>
+            <div style={{ marginBottom: 8, color: 'var(--csap-text-primary)', fontWeight: 500 }}>
               输入测试值：
             </div>
             <Input.TextArea
@@ -804,11 +804,11 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
                 }
               }}
             />
-            <div style={{ marginTop: 4, color: '#999', fontSize: 12 }}>
+            <div style={{ marginTop: 4, color: 'var(--dt-text-hint)', fontSize: 12 }}>
               <Space split="•">
                 <span>按 Ctrl+Enter (Mac: ⌘+Enter) 快速测试</span>
                 {currentTestRule && isBuiltInRule(currentTestRule) && (
-                  <span style={{ color: '#fa8c16' }}>可留空测试空值验证</span>
+                  <span style={{ color: 'var(--dt-warning-text)' }}>可留空测试空值验证</span>
                 )}
               </Space>
             </div>
@@ -824,7 +824,7 @@ const FieldValidateModal = forwardRef<FieldValidateModalRef>((_props, ref) => {
                   {testValue && (
                     <div style={{
                       padding: 8,
-                      background: '#f5f5f5',
+                      background: 'var(--csap-fill-strong)',
                       borderRadius: 4,
                       fontFamily: 'monospace',
                       fontSize: 12,

@@ -115,7 +115,7 @@ const ValidateTableModal = forwardRef<ValidateTableModalRef, ValidateTableModalP
       render: (text) => (
         <Tooltip placement="topLeft" title={text || ''}>
           <Space>
-            <CheckCircleOutlined style={{ color: '#52c41a' }} />
+            <CheckCircleOutlined style={{ color: 'var(--dt-success-text)' }} />
             <span style={{ fontWeight: 500 }}>{text || '-'}</span>
           </Space>
         </Tooltip>
@@ -138,11 +138,11 @@ const ValidateTableModal = forwardRef<ValidateTableModalRef, ValidateTableModalP
           <code style={{
             fontFamily: 'monospace',
             fontSize: '12px',
-            color: '#1890ff',
-            backgroundColor: '#f0f5ff',
+            color: 'var(--dt-primary-text)',
+            backgroundColor: 'var(--dt-primary-tint)',
             padding: '2px 8px',
             borderRadius: '4px',
-            border: '1px solid #d6e4ff'
+            border: '1px solid var(--dt-primary-tint-border)'
           }}>
             {text || '-'}
           </code>
@@ -171,7 +171,7 @@ const ValidateTableModal = forwardRef<ValidateTableModalRef, ValidateTableModalP
     <Drawer
       title={
         <Space>
-          <AppstoreAddOutlined style={{ color: '#722ed1' }} />
+          <AppstoreAddOutlined style={{ color: 'var(--dt-purple)' }} />
           <span>可用的验证规则库</span>
         </Space>
       }
@@ -198,7 +198,7 @@ const ValidateTableModal = forwardRef<ValidateTableModalRef, ValidateTableModalP
       }
       destroyOnClose
     >
-      <div style={{
+      <div className="dt-gradient" style={{
         marginBottom: 16,
         padding: '16px',
         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -280,7 +280,7 @@ const ValidateTableModal = forwardRef<ValidateTableModalRef, ValidateTableModalP
         size="middle"
         bordered
         style={{
-          background: '#fff',
+          background: 'var(--csap-bg-primary)',
           borderRadius: '8px'
         }}
       />

@@ -507,8 +507,8 @@ const ApiManagement: React.FC = () => {
           <Select size="small" style={{ width: 92 }} value={value} onChange={v => onStatusSelect(record, v as ApiStatus)}
             options={[
               { value: 'DEFAULT', label: st.statusDEFAULT },
-              { value: 'FINISH', label: <span style={{ color: '#52c41a' }}>{st.statusFINISH}</span> },
-              { value: 'DEPRECATED', label: <span style={{ color: '#ff4d4f' }}>{st.statusDEPRECATED}</span> }
+              { value: 'FINISH', label: <span style={{ color: 'var(--dt-success-text)' }}>{st.statusFINISH}</span> },
+              { value: 'DEPRECATED', label: <span style={{ color: 'var(--dt-danger-text)' }}>{st.statusDEPRECATED}</span> }
             ]} />
         )
         return record.statusNote ? <Tooltip title={record.statusNote}>{select}</Tooltip> : select
@@ -600,7 +600,7 @@ const ApiManagement: React.FC = () => {
                     {isFavorite ? (
                       <StarFilled style={{ color: '#faad14', fontSize: 16 }} />
                     ) : (
-                      <StarOutlined style={{ color: '#d9d9d9', fontSize: 16 }} />
+                      <StarOutlined style={{ color: 'var(--csap-text-tertiary)', fontSize: 16 }} />
                     )}
                   </div>
                 </div>
@@ -617,11 +617,11 @@ const ApiManagement: React.FC = () => {
             <Spin spinning={loading}>
               <div className="dashboard">
                 <div className="dashboard-header">
-                  <h1 style={{ fontSize: 32, fontWeight: 700, margin: 0, color: '#1890ff' }}>
+                  <h1 style={{ fontSize: 32, fontWeight: 700, margin: 0, color: 'var(--dt-primary-text)' }}>
                     <ApiOutlined style={{ marginRight: 12 }} />
                     API 管理统计大屏
                   </h1>
-                  <p style={{ color: '#666', marginTop: 8, fontSize: 14 }}>
+                  <p style={{ color: 'var(--csap-text-secondary)', marginTop: 8, fontSize: 14 }}>
                     实时监控您的API接口状态和使用情况
                   </p>
                 </div>
@@ -629,7 +629,7 @@ const ApiManagement: React.FC = () => {
                 {/* 核心统计卡片 */}
                 <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
                   <Col span={6}>
-                    <Card className="stat-card" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', border: 'none' }}>
+                    <Card className="stat-card dt-gradient" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', border: 'none' }}>
                       <Statistic
                         title={<span style={{ color: 'rgba(255,255,255,0.9)', fontSize: 14 }}>Controller总数</span>}
                         value={globalStatistics.totalControllers}
@@ -640,7 +640,7 @@ const ApiManagement: React.FC = () => {
                     </Card>
                   </Col>
                   <Col span={6}>
-                    <Card className="stat-card" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', border: 'none' }}>
+                    <Card className="stat-card dt-gradient" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', border: 'none' }}>
                       <Statistic
                         title={<span style={{ color: 'rgba(255,255,255,0.9)', fontSize: 14 }}>收藏数量</span>}
                         value={globalStatistics.favoriteCount}
@@ -651,7 +651,7 @@ const ApiManagement: React.FC = () => {
                     </Card>
                   </Col>
                   <Col span={6}>
-                    <Card className="stat-card" style={{ background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)', border: 'none' }}>
+                    <Card className="stat-card dt-gradient" style={{ background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)', border: 'none' }}>
                       <Statistic
                         title={<span style={{ color: 'rgba(255,255,255,0.9)', fontSize: 14 }}>最近访问</span>}
                         value={globalStatistics.recentCount}
@@ -662,7 +662,7 @@ const ApiManagement: React.FC = () => {
                     </Card>
                   </Col>
                   <Col span={6}>
-                    <Card className="stat-card" style={{ background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', border: 'none' }}>
+                    <Card className="stat-card dt-gradient" style={{ background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', border: 'none' }}>
                       <Statistic
                         title={<span style={{ color: 'rgba(255,255,255,0.9)', fontSize: 14 }}>当前显示</span>}
                         value={globalStatistics.filteredControllers}
@@ -696,16 +696,16 @@ const ApiManagement: React.FC = () => {
                               }}
                               style={{
                                 padding: '12px',
-                                background: '#f5f5f5',
+                                background: 'var(--csap-fill-strong)',
                                 borderRadius: 6,
                                 cursor: 'pointer',
                                 transition: 'all 0.2s',
                               }}
-                              onMouseEnter={(e) => e.currentTarget.style.background = '#e6f7ff'}
-                              onMouseLeave={(e) => e.currentTarget.style.background = '#f5f5f5'}
+                              onMouseEnter={(e) => e.currentTarget.style.background = 'var(--dt-primary-soft)'}
+                              onMouseLeave={(e) => e.currentTarget.style.background = 'var(--csap-fill-strong)'}
                             >
-                              <div style={{ fontWeight: 600, color: '#1890ff' }}>{controller.simpleName}</div>
-                              <div style={{ fontSize: 12, color: '#999', marginTop: 4 }}>{controller.value}</div>
+                              <div style={{ fontWeight: 600, color: 'var(--dt-primary-text)' }}>{controller.simpleName}</div>
+                              <div style={{ fontSize: 12, color: 'var(--dt-text-hint)', marginTop: 4 }}>{controller.value}</div>
                             </div>
                           ))}
                         </Space>
@@ -714,7 +714,7 @@ const ApiManagement: React.FC = () => {
                   </Col>
                   <Col span={12}>
                     <Card
-                      title={<><CheckCircleOutlined style={{ color: '#52c41a', marginRight: 8 }} />最近访问</>}
+                      title={<><CheckCircleOutlined style={{ color: 'var(--dt-success-text)', marginRight: 8 }} />最近访问</>}
                       bordered={false}
                       style={{ height: 300 }}
                       bodyStyle={{ height: 240, overflowY: 'auto' }}
@@ -735,16 +735,16 @@ const ApiManagement: React.FC = () => {
                                 }}
                                 style={{
                                   padding: '12px',
-                                  background: '#f5f5f5',
+                                  background: 'var(--csap-fill-strong)',
                                   borderRadius: 6,
                                   cursor: 'pointer',
                                   transition: 'all 0.2s',
                                 }}
-                                onMouseEnter={(e) => e.currentTarget.style.background = '#e6f7ff'}
-                                onMouseLeave={(e) => e.currentTarget.style.background = '#f5f5f5'}
+                                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--dt-primary-soft)'}
+                                onMouseLeave={(e) => e.currentTarget.style.background = 'var(--csap-fill-strong)'}
                               >
-                                <div style={{ fontWeight: 600, color: '#1890ff' }}>{controller.simpleName}</div>
-                                <div style={{ fontSize: 12, color: '#999', marginTop: 4 }}>{controller.value}</div>
+                                <div style={{ fontWeight: 600, color: 'var(--dt-primary-text)' }}>{controller.simpleName}</div>
+                                <div style={{ fontSize: 12, color: 'var(--dt-text-hint)', marginTop: 4 }}>{controller.value}</div>
                               </div>
                             )
                           })}
@@ -763,9 +763,9 @@ const ApiManagement: React.FC = () => {
                   <Row gutter={16}>
                     <Col span={8}>
                       <div style={{ textAlign: 'center', padding: 20 }}>
-                        <SearchOutlined style={{ fontSize: 32, color: '#1890ff', marginBottom: 12 }} />
+                        <SearchOutlined style={{ fontSize: 32, color: 'var(--dt-primary-text)', marginBottom: 12 }} />
                         <h3>快速搜索</h3>
-                        <p style={{ color: '#666', fontSize: 13 }}>
+                        <p style={{ color: 'var(--csap-text-secondary)', fontSize: 13 }}>
                           在左侧搜索框输入关键词，快速定位Controller
                         </p>
                       </div>
@@ -774,16 +774,16 @@ const ApiManagement: React.FC = () => {
                       <div style={{ textAlign: 'center', padding: 20 }}>
                         <StarFilled style={{ fontSize: 32, color: '#faad14', marginBottom: 12 }} />
                         <h3>收藏功能</h3>
-                        <p style={{ color: '#666', fontSize: 13 }}>
+                        <p style={{ color: 'var(--csap-text-secondary)', fontSize: 13 }}>
                           点击Controller右侧星标即可收藏常用接口
                         </p>
                       </div>
                     </Col>
                     <Col span={8}>
                       <div style={{ textAlign: 'center', padding: 20 }}>
-                        <FilterOutlined style={{ fontSize: 32, color: '#52c41a', marginBottom: 12 }} />
+                        <FilterOutlined style={{ fontSize: 32, color: 'var(--dt-success-text)', marginBottom: 12 }} />
                         <h3>多条件筛选</h3>
-                        <p style={{ color: '#666', fontSize: 13 }}>
+                        <p style={{ color: 'var(--csap-text-secondary)', fontSize: 13 }}>
                           支持按请求方式、隐藏状态等多条件筛选
                         </p>
                       </div>
@@ -802,7 +802,7 @@ const ApiManagement: React.FC = () => {
                   {/* 统计信息卡片 */}
                   <Row gutter={16} style={{ marginBottom: 16 }}>
                     <Col span={12}>
-                      <Card size="small" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                      <Card size="small" className="dt-gradient" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
                         <Statistic
                           title={<span style={{ color: 'rgba(255,255,255,0.85)' }}>接口总数</span>}
                           value={statistics.totalMethods}
@@ -812,7 +812,7 @@ const ApiManagement: React.FC = () => {
                       </Card>
                     </Col>
                     <Col span={12}>
-                      <Card size="small" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }}>
+                      <Card size="small" className="dt-gradient" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }}>
                         <Statistic
                           title={<span style={{ color: 'rgba(255,255,255,0.85)' }}>当前显示</span>}
                           value={statistics.filteredCount}
@@ -873,7 +873,7 @@ const ApiManagement: React.FC = () => {
                   {process.env.NODE_ENV === 'development' && (
                     <div style={{
                       padding: '8px',
-                      background: '#f0f0f0',
+                      background: 'var(--csap-fill-strong)',
                       marginBottom: '8px',
                       fontSize: '12px',
                       borderRadius: '4px'
@@ -913,8 +913,8 @@ const ApiManagement: React.FC = () => {
                         return {
                           className: 'editing-row',
                           style: {
-                            background: 'linear-gradient(90deg, #e6f7ff 0%, #f0f9ff 100%)',
-                            borderLeft: '4px solid #1890ff',
+                            background: 'var(--dt-primary-soft)',
+                            borderLeft: '4px solid var(--dt-primary-border)',
                             boxShadow: '0 2px 8px rgba(24, 144, 255, 0.2)',
                             position: 'relative'
                           }

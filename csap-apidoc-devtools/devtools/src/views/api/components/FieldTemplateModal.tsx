@@ -54,7 +54,7 @@ const FieldTemplateModal: React.FC<Props> = ({ open, templates, onClose, onApply
         <div style={{ flex: 1, maxHeight: 360, overflow: 'auto' }}>
           <List size="small" dataSource={filtered} locale={{ emptyText: <Empty description={t.tplEmpty} /> }}
             renderItem={item => (
-              <List.Item style={{ cursor: 'pointer', background: picked?.name === item.name ? '#e6f4ff' : undefined }}
+              <List.Item style={{ cursor: 'pointer', background: picked?.name === item.name ? 'var(--dt-primary-soft)' : undefined }}
                 onClick={() => setPicked(item)}>
                 <Space direction="vertical" size={0} style={{ width: '100%' }}>
                   <Space>
@@ -67,7 +67,7 @@ const FieldTemplateModal: React.FC<Props> = ({ open, templates, onClose, onApply
               </List.Item>
             )} />
         </div>
-        <div style={{ flex: 1, background: '#fafafa', padding: 12, borderRadius: 6, minHeight: 120 }}>
+        <div style={{ flex: 1, background: 'var(--csap-bg-muted)', padding: 12, borderRadius: 6, minHeight: 120 }}>
           {picked && (
             <>
               <div style={{ marginBottom: 6 }}><strong>{picked.title}</strong> <Typography.Text type="secondary">({picked.name})</Typography.Text></div>

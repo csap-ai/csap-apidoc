@@ -344,7 +344,7 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
     <Modal
       title={
         <Space>
-          <BulbOutlined style={{ color: '#52c41a' }} />
+          <BulbOutlined style={{ color: 'var(--dt-success-text)' }} />
           <span>正则表达式助手</span>
         </Space>
       }
@@ -385,9 +385,9 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                       <div style={{
                         fontSize: 14,
                         fontWeight: 600,
-                        color: '#1890ff',
+                        color: 'var(--dt-primary-text)',
                         marginBottom: 12,
-                        borderBottom: '2px solid #e8e8e8',
+                        borderBottom: '2px solid var(--csap-split)',
                         paddingBottom: 8
                       }}>
                         {category.category}
@@ -400,7 +400,7 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                               hoverable
                               onClick={() => handleSelectTemplate(item)}
                               style={{
-                                borderLeft: '3px solid #52c41a',
+                                borderLeft: '3px solid var(--dt-success-border)',
                                 cursor: 'pointer'
                               }}
                             >
@@ -410,22 +410,22 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                                     <Tag color="blue" style={{ fontSize: 14, padding: '2px 12px' }}>
                                       {item.name}
                                     </Tag>
-                                    <span style={{ color: '#666', marginLeft: 8 }}>
+                                    <span style={{ color: 'var(--csap-text-secondary)', marginLeft: 8 }}>
                                       {item.descr}
                                     </span>
                                   </div>
                                   <div style={{
                                     fontSize: 12,
-                                    color: '#999',
+                                    color: 'var(--dt-text-hint)',
                                     fontFamily: 'monospace',
-                                    backgroundColor: '#f5f5f5',
+                                    backgroundColor: 'var(--csap-fill-strong)',
                                     padding: '4px 8px',
                                     borderRadius: 4,
                                     marginBottom: 4
                                   }}>
                                     {item.pattern}
                                   </div>
-                                  <div style={{ fontSize: 12, color: '#52c41a' }}>
+                                  <div style={{ fontSize: 12, color: 'var(--dt-success-text)' }}>
                                     示例：{item.example}
                                   </div>
                                 </div>
@@ -477,14 +477,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'length' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'length' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'length' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'length' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="length" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>字符长度规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>用户名、密码等</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>用户名、密码等</div>
                           </Radio>
                         </div>
                         <div
@@ -492,14 +492,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'number' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'number' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'number' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'number' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="number" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>数字范围规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>数量、金额等</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>数量、金额等</div>
                           </Radio>
                         </div>
                         <div
@@ -507,14 +507,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'match' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'match' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'match' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'match' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="match" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>匹配规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>开头/结尾/包含</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>开头/结尾/包含</div>
                           </Radio>
                         </div>
                         <div
@@ -522,14 +522,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'combined' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'combined' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'combined' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'combined' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="combined" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>组合规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>前缀+内容+后缀</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>前缀+内容+后缀</div>
                           </Radio>
                         </div>
                         <div
@@ -537,14 +537,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'repeat' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'repeat' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'repeat' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'repeat' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="repeat" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>重复模式规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>电话号码、分段格式</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>电话号码、分段格式</div>
                           </Radio>
                         </div>
                         <div
@@ -552,14 +552,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'exclude' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'exclude' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'exclude' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'exclude' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="exclude" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>排除规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>不能包含特定字符</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>不能包含特定字符</div>
                           </Radio>
                         </div>
                         <div
@@ -567,14 +567,14 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{
                             padding: '16px 20px',
                             cursor: 'pointer',
-                            borderLeft: builderType === 'or' ? '3px solid #1890ff' : '3px solid transparent',
-                            backgroundColor: builderType === 'or' ? '#e6f7ff' : 'transparent',
+                            borderLeft: builderType === 'or' ? '3px solid var(--dt-primary-border)' : '3px solid transparent',
+                            backgroundColor: builderType === 'or' ? 'var(--dt-primary-soft)' : 'transparent',
                             transition: 'all 0.3s'
                           }}
                         >
                           <Radio value="or" style={{ width: '100%' }}>
                             <div style={{ fontWeight: 600, marginBottom: 4 }}>或选择规则</div>
-                            <div style={{ fontSize: 12, color: '#999' }}>多个选项其中之一</div>
+                            <div style={{ fontSize: 12, color: 'var(--dt-text-hint)' }}>多个选项其中之一</div>
                           </Radio>
                         </div>
                       </Radio.Group>
@@ -625,15 +625,15 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                         </div>
                           </div>
@@ -664,15 +664,15 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                         </div>
                           </div>
@@ -702,21 +702,21 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           placeholder="请输入要匹配的内容"
                           style={{ width: '100%' }}
                         />
-                        <div style={{ marginTop: 4, fontSize: 12, color: '#999' }}>
+                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--dt-text-hint)' }}>
                           示例：输入 &quot;ABC&quot; 生成相应的匹配规则
                         </div>
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern || '请输入匹配内容'}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                         </div>
                           </div>
@@ -735,7 +735,7 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           placeholder="例如：ORD、USER、ID 等"
                           style={{ width: '100%' }}
                         />
-                        <div style={{ marginTop: 4, fontSize: 12, color: '#999' }}>
+                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--dt-text-hint)' }}>
                           订单号、用户ID等常见场景的固定前缀
                         </div>
                       </div>
@@ -774,15 +774,15 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern || '请配置规则'}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                         </div>
                           </div>
@@ -836,24 +836,24 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           style={{ width: 200 }}
                           maxLength={1}
                         />
-                        <div style={{ marginTop: 4, fontSize: 12, color: '#999' }}>
+                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--dt-text-hint)' }}>
                           常见：- (短横线)、空格、/ (斜线)，留空则无分隔符
                         </div>
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                         </div>
-                        <div style={{ marginTop: 8, fontSize: 12, color: '#52c41a' }}>
+                        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--dt-success-text)' }}>
                           示例：{repeatPattern.includes('number') ? '1234' : 'ABCD'}{repeatSeparator}{repeatPattern.includes('number') ? '5678' : 'EFGH'}{repeatSeparator}{repeatPattern.includes('number') ? '9012' : 'IJKL'}
                         </div>
                           </div>
@@ -908,21 +908,21 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                           placeholder="例如：@#$%& 等特殊字符"
                           style={{ width: '100%' }}
                         />
-                        <div style={{ marginTop: 4, fontSize: 12, color: '#999' }}>
+                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--dt-text-hint)' }}>
                           输入不允许出现的字符，如特殊符号、敏感字符等
                         </div>
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern || '请配置规则'}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                         </div>
                           </div>
@@ -971,21 +971,21 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                         >
                           添加选项
                         </Button>
-                        <div style={{ marginTop: 8, fontSize: 12, color: '#999' }}>
+                        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--dt-text-hint)' }}>
                           常见场景：状态（启用/禁用）、性别（男/女）、类型选择等
                         </div>
                       </div>
                       <div style={{
                         padding: 12,
-                        background: '#f0f5ff',
+                        background: 'var(--dt-primary-tint)',
                         borderRadius: 8,
-                        border: '1px solid #adc6ff'
+                        border: '1px solid var(--dt-primary-tint-border)'
                       }}>
                         <div style={{ fontWeight: 500, marginBottom: 4 }}>生成的正则：</div>
-                        <code style={{ color: '#1890ff', fontSize: 14 }}>
+                        <code style={{ color: 'var(--dt-primary-text)', fontSize: 14 }}>
                           {generateBuilderPattern().pattern || '请添加选项'}
                         </code>
-                        <div style={{ marginTop: 8, color: '#666' }}>
+                        <div style={{ marginTop: 8, color: 'var(--csap-text-secondary)' }}>
                           {generateBuilderPattern().descr}
                           </div>
                           </div>
@@ -993,7 +993,7 @@ const RegexTemplateModal = forwardRef<RegexTemplateModalRef, RegexTemplateModalP
                         </Card>
                       )}
 
-                      <div style={{ marginTop: 16, textAlign: 'center', position: 'sticky', bottom: 0, backgroundColor: '#fff', padding: '16px 0', borderTop: '1px solid #f0f0f0' }}>
+                      <div style={{ marginTop: 16, textAlign: 'center', position: 'sticky', bottom: 0, backgroundColor: 'var(--csap-bg-primary)', padding: '16px 0', borderTop: '1px solid var(--csap-split)' }}>
                         <Button type="primary" size="large" onClick={handleUseBuilder} style={{ minWidth: 200 }}>
                           使用此规则
                         </Button>

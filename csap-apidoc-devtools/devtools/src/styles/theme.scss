@@ -1,0 +1,175 @@
+/*
+ * 亮 / 暗主题的 CSS 变量。<html data-theme="dark"> 由 src/theme/themeMode.ts(以及 index.html 里的内联脚本)设置。
+ *
+ * 第一段与文档页 csap-apidoc-ui/src/styles/theme.less 完全一致(theme.test.ts 会比对),
+ * 第二段是 DevTools 独有的变量。新样式请用变量,不要直接写 #fff、#333 这类中性色。
+ */
+
+/* ---- shared:start ---- */
+:root {
+  --csap-bg-primary: #ffffff;
+  --csap-bg-secondary: #f8fafc;
+  --csap-bg-hover: #f1f5f9;
+  --csap-bg-muted: #fafafa;          // 表头、只读块
+  --csap-bg-subtle: #fcfcfd;
+  --csap-bg-glass: rgba(248, 250, 252, 0.95);
+  --csap-bg-glass-light: rgba(248, 250, 252, 0.6);
+  --csap-bg-card-gradient: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  --csap-fill: rgba(0, 0, 0, 0.04);   // 行内代码等浅填充
+  --csap-fill-strong: #f5f5f5;
+
+  --csap-border: #e2e8f0;
+  --csap-border-light: #f1f5f9;
+  --csap-split: #f0f0f0;              // AntD 风格分隔线
+
+  --csap-text-primary: #1e293b;
+  --csap-text-secondary: #64748b;
+  --csap-text-tertiary: #94a3b8;
+  --csap-text-strong: rgba(0, 0, 0, 0.85);
+  --csap-text-body: rgba(0, 0, 0, 0.65);
+  --csap-text-muted: rgba(0, 0, 0, 0.45);
+  --csap-text-code: #262626;
+
+  --csap-tooltip-bg: #1e293b;
+
+  --csap-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --csap-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --csap-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --csap-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+  --csap-header-bg: linear-gradient(135deg, #4a6fa5 0%, #3d5a80 50%, #2d4a6a 100%);
+  --csap-warning-bg: #fffbe6;
+  --csap-warning-border: #ffe58f;
+  --csap-warning-text: #ad6800;
+  --csap-warning-bg-hover: #fff1b8;
+  --csap-selected-bg: #e6f7ff;
+}
+
+html[data-theme='dark'] {
+  --csap-bg-primary: #1f1f1f;
+  --csap-bg-secondary: #141414;
+  --csap-bg-hover: #2a2a2a;
+  --csap-bg-muted: #1d1d1d;
+  --csap-bg-subtle: #1a1a1a;
+  --csap-bg-glass: rgba(20, 20, 20, 0.95);
+  --csap-bg-glass-light: rgba(255, 255, 255, 0.03);
+  --csap-bg-card-gradient: linear-gradient(135deg, #1f1f1f 0%, #1a1a1a 100%);
+  --csap-fill: rgba(255, 255, 255, 0.08);
+  --csap-fill-strong: #262626;
+
+  --csap-border: #303030;
+  --csap-border-light: #262626;
+  --csap-split: #303030;
+
+  --csap-text-primary: rgba(255, 255, 255, 0.88);
+  --csap-text-secondary: rgba(255, 255, 255, 0.65);
+  --csap-text-tertiary: rgba(255, 255, 255, 0.45);
+  --csap-text-strong: rgba(255, 255, 255, 0.85);
+  --csap-text-body: rgba(255, 255, 255, 0.65);
+  --csap-text-muted: rgba(255, 255, 255, 0.45);
+  --csap-text-code: rgba(255, 255, 255, 0.85);
+
+  --csap-tooltip-bg: #434343;
+
+  --csap-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --csap-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
+  --csap-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.55), 0 4px 6px -2px rgba(0, 0, 0, 0.4);
+  --csap-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+
+  --csap-header-bg: linear-gradient(135deg, #22324a 0%, #1c2a3e 50%, #162232 100%);
+  --csap-warning-bg: #2b2111;
+  --csap-warning-border: #594214;
+  --csap-warning-text: #e8b339;
+  --csap-warning-bg-hover: #3a2c13;
+  --csap-selected-bg: #111b26;
+}
+/* ---- shared:end ---- */
+
+:root {
+  --dt-bg-page: #f0f2f5;
+  --dt-primary-text: #0f6fd6;
+  --dt-primary-border: #1890ff;
+  --dt-primary-soft: #e6f7ff;
+  --dt-primary-tint: #f0f5ff;
+  --dt-primary-tint-border: #adc6ff;
+  --dt-success-text: #237804;
+  --dt-success-border: #52c41a;
+  --dt-success-bg: #f6ffed;
+  --dt-warning-text: #ad4e00;
+  --dt-warning-border: #faad14;
+  --dt-warning-bg: #fffbe6;
+  --dt-danger-text: #cf1322;
+  --dt-purple: #722ed1;
+  --dt-diff-add: #e6ffec;
+  --dt-diff-del: #ffebe9;
+  --dt-code-bg: #1f1f1f;
+  --dt-code-text: #e6e6e6;
+  --dt-hint-bg: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+
+html[data-theme='dark'] {
+  --dt-bg-page: #141414;
+  --dt-primary-text: #69b1ff;
+  --dt-primary-border: #3c89e8;
+  --dt-primary-soft: #111a2c;
+  --dt-primary-tint: #131629;
+  --dt-primary-tint-border: #203175;
+  --dt-success-text: #73d13d;
+  --dt-success-border: #49aa19;
+  --dt-success-bg: #162312;
+  --dt-warning-text: #e8b339;
+  --dt-warning-border: #d89614;
+  --dt-warning-bg: #2b2111;
+  --dt-danger-text: #ff7875;
+  --dt-purple: #b37feb;
+  --dt-diff-add: #12261e;
+  --dt-diff-del: #3a1d20;
+  --dt-code-bg: #0d0d0d;
+  --dt-code-text: #e6e6e6;
+  --dt-hint-bg: linear-gradient(135deg, #1f1f1f 0%, #1c2433 100%);
+}
+
+/* 三级文字在文档页是 #94a3b8(白底 2.6:1),DevTools 里用于正文说明,这里提到可读的对比度。 */
+:root {
+  --dt-text-hint: #64748b;
+}
+
+html[data-theme='dark'] {
+  --dt-text-hint: rgba(255, 255, 255, 0.55);
+}
+
+html,
+body {
+  background-color: var(--csap-bg-secondary);
+  color: var(--csap-text-primary);
+}
+
+/*
+ * 彩色渐变块在暗色下只压暗背景:内阴影盖在背景之上、文字之下,白字保持原亮度。
+ * (用 filter: brightness 会连文字一起压暗。)
+ */
+html[data-theme='dark'] .dt-gradient,
+html[data-theme='dark'] .api-container .api-sidebar .home-button.active {
+  box-shadow: inset 0 0 0 100vmax rgba(0, 0, 0, 0.48) !important;
+}
+
+/* antd 暗色算法里这几处彩色文字只有 3.2–4.0:1,提亮一档。 */
+html[data-theme='dark'] {
+  .ant-tag.ant-tag-blue,
+  .ant-tag.ant-tag-processing {
+    color: #69b1ff;
+  }
+
+  .ant-tag.ant-tag-red,
+  .ant-tag.ant-tag-error {
+    color: #ff7875;
+  }
+
+  .ant-tag.ant-tag-purple {
+    color: #b37feb;
+  }
+
+  .ant-btn.ant-btn-dangerous:not(.ant-btn-primary):not(.ant-btn-variant-solid):not(:disabled) {
+    color: #ff7875;
+  }
+}

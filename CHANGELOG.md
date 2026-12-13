@@ -22,6 +22,11 @@ are listed here.
   [user guide](csap-apidoc-team/docs/user-guide.md). New setting
   `csap.team.releases.keep-per-service` (default 200).
 
+- **DevTools dark mode.** DevTools follows the system theme by default and can be switched to
+  light, dark or "follow system" from the header (also on the login page). The choice is stored
+  in the browser under the same key as the docs page (`csap-apidoc:theme`), so `/csap-api.html`
+  and `/devtools-ui` always show the same theme.
+
 ### Changed
 
 - **Team edition: database schema version 3** (two new tables, no change to existing ones).
