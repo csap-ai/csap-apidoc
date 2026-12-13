@@ -36,6 +36,14 @@ public class Api {
         return new Api(port, token);
     }
 
+    static String write(Object o) {
+        try {
+            return MAPPER.writeValueAsString(o);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public record Resp(int status, String text, java.net.http.HttpHeaders headers) {
         public JsonNode json() {
             try {
