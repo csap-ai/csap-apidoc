@@ -24,7 +24,7 @@ CSAP Apidoc 团队版,免费开源(Apache-2.0),企业自部署。面向多服务
 
 内部资料:
 
-- [设计与接口契约 1.0](docs/design/team-1.0.md)、[1.1](docs/design/team-1.1.md)
+- [设计与接口契约 1.0](docs/design/team-1.0.md)、[1.1](docs/design/team-1.1.md)、[1.6](docs/design/team-1.6.md)(开发中)
 - [更新日志](CHANGELOG.md)
 - [后端冒烟演示(curl)](docs/dev/backend-smoke.md)
 - [后端实现说明与契约解读](docs/dev/backend-notes.md)

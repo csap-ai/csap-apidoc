@@ -251,10 +251,12 @@ public class WebhookService {
 
     public String link(WebhookEvent ev) {
         String base = props.getPublicUrl();
-        if (base == null || base.isBlank() || ev.changeId() == null) {
+        String path = ev.changeId() != null ? "/changes/" + ev.changeId()
+                : ev.release() != null ? "/releases/" + ev.release().get("id") : null;
+        if (base == null || base.isBlank() || path == null) {
             return null;
         }
-        return base.replaceAll("/+$", "") + "/changes/" + ev.changeId();
+        return base.replaceAll("/+$", "") + path;
     }
 
     public HttpRequest buildRequest(Hook h, WebhookEvent ev) {
@@ -310,6 +312,11 @@ public class WebhookService {
                 m.put("change", change);
                 if (ev.comment() != null) {
                     m.put("comment", ev.comment());
+                }
+                if (ev.release() != null) {
+                    Map<String, Object> release = new LinkedHashMap<>(ev.release());
+                    release.put("url", link);
+                    m.put("release", release);
                 }
                 m.put("env", ev.envKey() == null ? null : envMap(ev));
                 m.put("items", ev.items() == null ? List.of() : ev.items());

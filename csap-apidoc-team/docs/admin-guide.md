@@ -22,6 +22,8 @@
 | 项目成员管理 | ✓ | ✓(不能设置或移除管理员) | ✗ | ✗ |
 | 项目设置(是否需要审批)、服务归属 | ✓ | ✓ | ✗ | ✗ |
 | Webhook | ✓ | 所在项目 | ✗ | ✗ |
+| 看发布记录、接口差异、忽略清单(1.6) | 全部服务 | 所在项目 | 所在项目 | 所在项目 |
+| 改服务的忽略清单(1.6) | ✓ | 所在项目 | ✗ | ✗ |
 | 新建项目、删除项目 | ✓ | ✗ | ✗ | ✗ |
 | 用户、令牌 | ✓ | ✗ | ✗ | ✗ |
 
@@ -128,6 +130,7 @@
 | `service.offline` | 服务离线(同一服务 10 分钟内只发一次;1.1 起按"环境 + 服务") |
 | `change.commented` | (1.1)有人在修改单上发表评论(修改、删除评论不触发) |
 | `audit.checkpoint` | (1.1)每天 00:05 发送审计链头,用于外部锚定,见 [审计哈希链](audit-chain.md#外部锚定auditcheckpoint) |
+| `docs.breaking` | (1.6)服务的接口文档出现未被忽略的破坏性变更,见 [破坏性变更告警](#破坏性变更告警16) |
 
 ### 投递与重试
 
@@ -230,6 +233,37 @@ app.post("/hook", express.raw({ type: "application/json" }), (req, res) => {
 三个平台的回调如果返回了平台错误(例如签名不对、关键词不匹配),投递记录里会写成失败并带上平台的错误信息。
 
 Webhook 地址里常带机器人的凭据(`key`、`access_token`)。界面和接口只显示协议和主机,其余部分隐藏;编辑时 URL 留空表示不变,Secret 同样只写不回显。数据库里的地址和密钥是明文存储,请限制数据库访问权限。
+
+## 破坏性变更告警(1.6)
+
+团队版每次拉到服务文档后和上一份对比,形成"发布记录"(见 [使用手册](user-guide.md#发布记录16))。要在出现破坏性变更时收到通知:
+
+1. 在"管理 → Webhook"里新建或编辑 Webhook,订阅事件勾选 `docs.breaking`。已有的 Webhook 不会自动订阅。
+2. 需要时用"项目"和"订阅环境"缩小范围,例如只接收生产环境。
+3. 配置 `csap.team.public-url`,通知里才带记录链接。
+
+一条记录发一次。企业微信、钉钉、飞书收到一条消息,最多列 5 处变更;通用 Webhook 的请求体在公共字段之外带 `release`(`changes` 只含破坏性的,最多 20 条):
+
+```json
+{"event":"docs.breaking","at":1797000000000,"project":{"id":1,"name":"订单"},"change":null,
+ "env":{"key":"prod","name":"生产"},
+ "items":[{"service":"order-service","ruleKey":null}],
+ "release":{"id":12,"service":"order-service","docVersion":"2.3.0","previousDocVersion":"2.2.0",
+            "frameworkVersion":"1.6.0","summary":{"breaking":1,"warning":0,"info":2,"ignored":0},
+            "changes":[{"kind":"field.removed","endpoint":"demo.OrderController.get","where":"response",
+                        "field":"data.id","message":"返回字段被删除:data.id"}],
+            "url":"https://team.example.com/releases/12"},
+ "text":"[订单 / 生产] 服务 order-service 有 1 处破坏性变更\n- ..."}
+```
+
+说明:
+
+- 团队版是**发现**变更而不是阻止发布。要在发布前拦截,在服务的 CI 里用 `csap-apidoc-diff`。
+- 服务未归属项目时,只发给作用于"全部项目"的 Webhook。
+- 审计里会记"发现破坏性变更"(来源"系统");改忽略清单也记审计。
+- 约好的变更用服务的忽略清单放行,见 [忽略清单](user-guide.md#忽略清单)。
+- 快照存在团队版数据库里(表 `csap_team_doc_snapshot`),每个环境、每个服务保留最近 200 份,用 `csap.team.releases.keep-per-service`(环境变量 `CSAP_TEAM_RELEASES_KEEPPERSERVICE`)调整。服务多、文档大时留意表的大小。
+- 如果服务启动过程中返回过空的接口列表,团队版会记成"接口全部删除",下一次拉取正常后再记一条"新增"。
 
 ## 审计保留期
 

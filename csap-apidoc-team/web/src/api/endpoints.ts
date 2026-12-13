@@ -138,6 +138,23 @@ export const auditApi = {
   verify: (q?: { fromId?: number; toId?: number }) => request<T.AuditVerifyResult>('/audit/verify', { query: q as Q }),
 };
 
+export interface ReleaseQuery {
+  projectId?: number;
+  env?: string;
+  service?: string;
+  level?: 'breaking' | 'warning';
+  page?: number;
+  size?: number;
+}
+export const releaseApi = {
+  list: (q: ReleaseQuery) => request<T.Paged<T.ReleaseRecord>>('/releases', { query: q as Q }),
+  get: (id: number) => request<T.ReleaseDetail>(`/releases/${id}`),
+  snapshotUrl: (id: number, side: 'old' | 'new') => url(`/releases/${id}/snapshot`, { side }),
+  ignore: (service: string) => request<T.DiffIgnore>(`/services/${encodeURIComponent(service)}/diff-ignore`),
+  saveIgnore: (service: string, rules: string) =>
+    request<T.DiffIgnore>(`/services/${encodeURIComponent(service)}/diff-ignore`, { method: 'PUT', body: { rules } }),
+};
+
 export const webhookApi = {
   list: (projectId?: number) => request<T.Webhook[]>('/webhooks', { query: { projectId } }),
   create: (b: T.WebhookInput) => post<T.Webhook>('/webhooks', b),

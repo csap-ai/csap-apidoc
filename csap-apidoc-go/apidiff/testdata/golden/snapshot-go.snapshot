@@ -1,0 +1,345 @@
+{
+  "format": "csap-apidoc-snapshot/1",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "title": "示例接口",
+  "version": "1.0",
+  "endpoints": {
+    "example.UserController.create": {
+      "id": "example.UserController.create",
+      "description": "新增用户",
+      "status": "DEFAULT",
+      "methods": [
+        "POST"
+      ],
+      "paths": [
+        "/api/v1/users"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "name": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "required": true,
+          "description": "姓名",
+          "validate": [
+            "Length|2,20|1002|2",
+            "NotEmpty||1001|1"
+          ]
+        },
+        "phone": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "手机号",
+          "validate": [
+            "Pattern|PATTERN_35|1003|0"
+          ]
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回编码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "返回的数据"
+        },
+        "data.address": {
+          "dataType": "Address",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "地址"
+        },
+        "data.address.city": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "城市"
+        },
+        "data.address.street": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "街道"
+        },
+        "data.age": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "年龄"
+        },
+        "data.createdAt": {
+          "dataType": "Date",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "创建时间"
+        },
+        "data.id": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "用户ID"
+        },
+        "data.name": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "用户的真实姓名"
+        },
+        "data.phone": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "手机号"
+        },
+        "data.tags": {
+          "dataType": "List\u003cString\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "标签"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回的描述"
+        },
+        "time": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "服务端时间戳(毫秒)"
+        }
+      }
+    },
+    "example.UserController.get": {
+      "id": "example.UserController.get",
+      "description": "查询用户",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/v1/users/{id}"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH",
+          "required": true,
+          "description": "用户ID"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回编码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "返回的数据"
+        },
+        "data.id": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "用户ID"
+        },
+        "data.name": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "规则里改过的说明"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回的描述"
+        },
+        "time": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "服务端时间戳(毫秒)"
+        }
+      }
+    },
+    "example.UserController.list": {
+      "id": "example.UserController.list",
+      "description": "用户列表",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/v1/users"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "keyword.keyword": {
+          "dataType": "String",
+          "paramType": "QUERY",
+          "description": "按姓名模糊匹配"
+        },
+        "page.page": {
+          "dataType": "Integer",
+          "paramType": "QUERY",
+          "description": "页码"
+        },
+        "size.size": {
+          "dataType": "Integer",
+          "paramType": "QUERY",
+          "description": "每页条数"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回编码"
+        },
+        "data": {
+          "dataType": "Page\u003cUser\u003e",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "返回的数据"
+        },
+        "data.rows": {
+          "dataType": "List\u003cUser\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "数据"
+        },
+        "data.rows.address": {
+          "dataType": "Address",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "地址"
+        },
+        "data.rows.address.city": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "城市"
+        },
+        "data.rows.address.street": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "街道"
+        },
+        "data.rows.age": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "年龄"
+        },
+        "data.rows.createdAt": {
+          "dataType": "Date",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "创建时间"
+        },
+        "data.rows.id": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "用户ID"
+        },
+        "data.rows.name": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "用户的真实姓名"
+        },
+        "data.rows.phone": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "手机号"
+        },
+        "data.rows.tags": {
+          "dataType": "List\u003cString\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "标签"
+        },
+        "data.total": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "总数"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回的描述"
+        },
+        "time": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "服务端时间戳(毫秒)"
+        }
+      }
+    },
+    "main.get_healthz": {
+      "id": "main.get_healthz",
+      "description": "get_healthz",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/healthz"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "response": {
+        "code": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回编码"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "返回的描述"
+        },
+        "time": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "服务端时间戳(毫秒)"
+        }
+      }
+    }
+  }
+}

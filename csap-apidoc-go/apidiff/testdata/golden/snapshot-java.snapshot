@@ -1,0 +1,843 @@
+{
+  "format": "csap-apidoc-snapshot/1",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "title": "CSAP API Doc - Spring Boot 2.x Example",
+  "version": "1.0.0",
+  "endpoints": {
+    "ai.csap.example.controller.AdvancedController.filterUsers": {
+      "id": "ai.csap.example.controller.AdvancedController.filterUsers",
+      "description": "根据多个条件过滤用户",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/advanced/filter"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "city.city": {
+          "dataType": "String",
+          "paramType": "DEFAULT"
+        },
+        "maxAge.maxAge": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        },
+        "minAge.minAge": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "List\u003cUser\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.AdvancedController.getUserById": {
+      "id": "ai.csap.example.controller.AdvancedController.getUserById",
+      "description": "根据用户ID获取用户信息",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/advanced/user/{userId}"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "userId.userId": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.AdvancedController.pageQuery": {
+      "id": "ai.csap.example.controller.AdvancedController.pageQuery",
+      "description": "分页查询用户列表",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/advanced/page"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "page.page": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        },
+        "size.size": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "List\u003cUser\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.AdvancedController.searchByKeyword": {
+      "id": "ai.csap.example.controller.AdvancedController.searchByKeyword",
+      "description": "根据关键词搜索用户",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/advanced/search"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "keyword.keyword": {
+          "dataType": "String",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "List\u003cUser\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.batchDelete": {
+      "id": "ai.csap.example.controller.ProductController.batchDelete",
+      "description": "批量删除多个产品",
+      "status": "DEFAULT",
+      "methods": [
+        "DELETE"
+      ],
+      "paths": [
+        "/api/products/batch"
+      ],
+      "paramType": "BODY",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "ids.ids": {
+          "dataType": "List\u003cLong\u003e",
+          "paramType": "BODY"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Void",
+          "modelType": "OBJECT",
+          "paramType": "BODY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.createProduct": {
+      "id": "ai.csap.example.controller.ProductController.createProduct",
+      "description": "创建新产品",
+      "status": "DEFAULT",
+      "methods": [
+        "POST"
+      ],
+      "paths": [
+        "/api/products/createProduct"
+      ],
+      "paramType": "BODY",
+      "headers": {
+        "Content-Type": true
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Product",
+          "modelType": "OBJECT",
+          "paramType": "BODY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.deleteProduct": {
+      "id": "ai.csap.example.controller.ProductController.deleteProduct",
+      "description": "删除指定产品",
+      "status": "DEFAULT",
+      "methods": [
+        "DELETE"
+      ],
+      "paths": [
+        "/api/products/deleteProduct/{id}"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Void",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.getProduct": {
+      "id": "ai.csap.example.controller.ProductController.getProduct",
+      "description": "根据产品ID获取详细信息",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/products/getProduct/{id}"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Product",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.listProducts": {
+      "id": "ai.csap.example.controller.ProductController.listProducts",
+      "description": "查询产品列表，支持分页和筛选",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/products/listProducts"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "categoryId.categoryId": {
+          "dataType": "Long",
+          "paramType": "DEFAULT"
+        },
+        "maxPrice.maxPrice": {
+          "dataType": "BigDecimal",
+          "paramType": "DEFAULT"
+        },
+        "minPrice.minPrice": {
+          "dataType": "BigDecimal",
+          "paramType": "DEFAULT"
+        },
+        "onSale.onSale": {
+          "dataType": "Boolean",
+          "paramType": "DEFAULT"
+        },
+        "page.page": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        },
+        "pageSize.pageSize": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "List\u003cProduct\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.updateProduct": {
+      "id": "ai.csap.example.controller.ProductController.updateProduct",
+      "description": "更新产品信息",
+      "status": "DEFAULT",
+      "methods": [
+        "PUT"
+      ],
+      "paths": [
+        "/api/products/updateProduct/{id}"
+      ],
+      "paramType": "BODY",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Product",
+          "modelType": "OBJECT",
+          "paramType": "BODY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.ProductController.updateStock": {
+      "id": "ai.csap.example.controller.ProductController.updateStock",
+      "description": "更新产品库存数量",
+      "status": "DEFAULT",
+      "methods": [
+        "PATCH"
+      ],
+      "paths": [
+        "/api/products/updateStock/{id}/stock"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        },
+        "stock.stock": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Product",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.UserController.createUser": {
+      "id": "ai.csap.example.controller.UserController.createUser",
+      "description": "创建新用户账户",
+      "status": "DEFAULT",
+      "methods": [
+        "POST"
+      ],
+      "paths": [
+        "/api/users"
+      ],
+      "paramType": "BODY",
+      "headers": {
+        "Content-Type": true
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "BODY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.UserController.deleteUser": {
+      "id": "ai.csap.example.controller.UserController.deleteUser",
+      "description": "根据ID删除用户",
+      "status": "DEFAULT",
+      "methods": [
+        "DELETE"
+      ],
+      "paths": [
+        "/api/users/{id}"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "Void",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.UserController.getUser": {
+      "id": "ai.csap.example.controller.UserController.getUser",
+      "description": "根据用户ID获取用户详细信息",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/users/{id}"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.UserController.listUsers": {
+      "id": "ai.csap.example.controller.UserController.listUsers",
+      "description": "分页查询用户列表",
+      "status": "DEFAULT",
+      "methods": [
+        "GET"
+      ],
+      "paths": [
+        "/api/users"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "keyword.keyword": {
+          "dataType": "String",
+          "paramType": "DEFAULT"
+        },
+        "page.page": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        },
+        "pageSize.pageSize": {
+          "dataType": "Integer",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "List\u003cUser\u003e",
+          "modelType": "ARRAY",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.UserController.updateUser": {
+      "id": "ai.csap.example.controller.UserController.updateUser",
+      "description": "更新用户信息",
+      "status": "DEFAULT",
+      "methods": [
+        "PUT"
+      ],
+      "paths": [
+        "/api/users/{id}"
+      ],
+      "paramType": "BODY",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "BODY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "BODY",
+          "description": "时间戳"
+        }
+      }
+    },
+    "ai.csap.example.controller.UserController.updateUserStatus": {
+      "id": "ai.csap.example.controller.UserController.updateUserStatus",
+      "description": "更新用户的账户状态",
+      "status": "DEFAULT",
+      "methods": [
+        "PATCH"
+      ],
+      "paths": [
+        "/api/users/{id}/status"
+      ],
+      "paramType": "DEFAULT",
+      "headers": {
+        "Content-Type": true
+      },
+      "request": {
+        "id.id": {
+          "dataType": "Long",
+          "paramType": "PATH"
+        },
+        "status.status": {
+          "dataType": "UserStatus",
+          "paramType": "DEFAULT"
+        }
+      },
+      "response": {
+        "code": {
+          "dataType": "Integer",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "状态码"
+        },
+        "data": {
+          "dataType": "User",
+          "modelType": "OBJECT",
+          "paramType": "QUERY",
+          "description": "响应数据"
+        },
+        "message": {
+          "dataType": "String",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "响应消息"
+        },
+        "timestamp": {
+          "dataType": "Long",
+          "modelType": "BASE_DATA",
+          "paramType": "QUERY",
+          "description": "时间戳"
+        }
+      }
+    }
+  }
+}

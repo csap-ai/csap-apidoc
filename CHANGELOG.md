@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+From 1.6.0 Java, Go and the team edition share one version number, and team edition changes
+are listed here.
+
+### Added
+
+- **Team edition: release records and breaking-change alerts.** When a service's API document
+  changes, the team server stores a snapshot and compares it with the previous one, using the
+  same rules as `csap-apidoc-diff` (ported to Java; both implementations run the same golden
+  cases). A new "release records" page shows a timeline across services and environments with
+  breaking changes highlighted; a new webhook event `docs.breaking` reports them; an ignore
+  list can be kept per service. Services need no change. See the
+  [design](csap-apidoc-team/docs/design/team-1.6.md) and the
+  [user guide](csap-apidoc-team/docs/user-guide.md). New setting
+  `csap.team.releases.keep-per-service` (default 200).
+
+### Changed
+
+- **Team edition: database schema version 3** (two new tables, no change to existing ones).
+  It is applied at startup. With `csap.team.database.create-tables=false`, run
+  `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
+  have not been verified against a real database.
+
 ## [1.5.1] - 2026-11-27
 
 Patch release, together with Go v0.3.1. No configuration changes.

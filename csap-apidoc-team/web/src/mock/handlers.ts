@@ -688,6 +688,46 @@ route('delete', '/webhooks/:id', ({ params }) => {
 route('post', '/webhooks/:id/test', ({ params }) => { const u = M.currentUser(); const w = hook(params.id); hookAccess(u, w.projectId); return M.deliver(w, 'test'); });
 route('get', '/webhooks/:id/deliveries', ({ params }) => { const u = M.currentUser(); const w = hook(params.id); hookAccess(u, w.projectId); return db.deliveries.filter((d) => d.webhookId === w.id).slice(0, 100); });
 
+// ---------- 发布记录(team-1.6 §1) ----------
+const releaseOut = ({ changes: _c, ...r }: (typeof db.releases)[number]) => {
+  const projectId = db.services.find((s) => s.service === r.service)?.projectId ?? null;
+  return { ...r, projectId, projectName: db.projects.find((p) => p.id === projectId)?.name ?? null };
+};
+route('get', '/releases', ({ q }) => {
+  const u = M.currentUser();
+  const env = q.get('env'); if (env) M.envOf(env);
+  const level = q.get('level');
+  const rows = db.releases.filter((r) => db.services.some((s) => s.service === r.service && svcVisible(u, s)))
+    .map((r) => releaseOut(r))
+    .filter((r) => !env || r.env === env)
+    .filter((r) => !q.get('service') || r.service === q.get('service'))
+    .filter((r) => !q.get('projectId') || r.projectId === Number(q.get('projectId')))
+    .filter((r) => level !== 'breaking' || r.summary.breaking > 0)
+    .filter((r) => level !== 'warning' || r.summary.breaking + r.summary.warning > 0)
+    .sort((a, b) => b.at - a.at);
+  return paged(rows, q);
+});
+route('get', '/releases/:id', ({ params }) => {
+  const u = M.currentUser();
+  const r = db.releases.find((x) => x.id === Number(params.id));
+  if (!r || !db.services.some((s) => s.service === r.service && svcVisible(u, s))) throw new HttpErr(404, 'NOT_FOUND', '发布记录不存在或无权查看');
+  return { ...releaseOut(r), changes: r.changes };
+});
+const visibleSvc = (u: User, name: string) => { const s = svc(name); if (!svcVisible(u, s)) throw new HttpErr(404, 'NOT_FOUND', '服务不存在或无权查看'); return s; };
+const ignoreOf = (service: string) => db.ignores[service] ?? { service, rules: '', updatedBy: null, updatedAt: null };
+route('get', '/services/:service/diff-ignore', ({ params }) => { visibleSvc(M.currentUser(), params.service); return ignoreOf(params.service); });
+route('put', '/services/:service/diff-ignore', ({ params, body }) => {
+  const u = M.currentUser(); const s = visibleSvc(u, params.service);
+  if (s.projectId == null) M.requireAdmin(u); else M.requireRole(u, s.projectId, ['ADMIN', 'MAINTAINER']);
+  const rules = String(body.rules ?? '');
+  const line = rules.split('\n').findIndex((l) => l.split('#')[0].trim().split(/\s+/).length > 3);
+  if (line >= 0) throw bad(`忽略清单第 ${line + 1} 行:最多三段(接口 变更类型 字段)`);
+  const before = ignoreOf(s.service).rules;
+  db.ignores[s.service] = { service: s.service, rules, updatedBy: u.username, updatedAt: Date.now() };
+  M.logAudit({ ...M.auditBy(u), action: 'diff_ignore.update', service: s.service, projectId: s.projectId, before, after: rules });
+  return db.ignores[s.service];
+});
+
 // ---------- 令牌 ----------
 const b62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 route('get', '/tokens', () => { M.requireAdmin(M.currentUser()); return db.tokens; });

@@ -25,6 +25,7 @@ import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.docs.DocsService;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.release.ReleaseService;
 
 @RestController
 @RequestMapping("/api/v1/services")
@@ -36,15 +37,17 @@ public class ServiceController {
     private final Access access;
     private final AuditService audit;
     private final Environments environments;
+    private final ReleaseService releases;
 
     public ServiceController(ServiceService services, DocsService docs, Db db, Access access, AuditService audit,
-                             Environments environments) {
+                             Environments environments, ReleaseService releases) {
         this.services = services;
         this.docs = docs;
         this.db = db;
         this.access = access;
         this.audit = audit;
         this.environments = environments;
+        this.releases = releases;
     }
 
     private Map<String, Object> envMap(ServiceService.EnvRow e, long now) {
@@ -207,10 +210,12 @@ public class ServiceController {
             Env e = environments.require(env);
             services.deleteEnv(service, e.key());
             docs.forget(e.key(), service);
+            releases.deleteEnv(e.key(), service);
             audit.log("service.delete").project(r.projectId()).env(e.key()).service(service).save();
         } else {
             services.delete(service);
             docs.forgetAll(service);
+            releases.deleteService(service);
             audit.log("service.delete").project(r.projectId()).service(service).save();
         }
         return new LinkedHashMap<>();

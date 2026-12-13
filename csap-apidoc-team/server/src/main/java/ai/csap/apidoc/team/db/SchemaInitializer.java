@@ -20,14 +20,14 @@ import ai.csap.apidoc.team.config.TeamProperties;
 import ai.csap.apidoc.team.env.Environments;
 
 /**
- * 启动时检查并建表 / 升级:团队版自己的表(META-INF/csap-team/schema/{方言}.sql,新库直接是 schema 版本 2),
- * 1.0 的库(版本 1)执行 upgrade/2/{方言}.sql 再做 Java 数据迁移,全部成功后写版本 2;各环境的开源表由 {@link Environments} 处理。
+ * 启动时检查并建表 / 升级:团队版自己的表(META-INF/csap-team/schema/{方言}.sql,新库直接是 schema 版本 3),
+ * 1.0 的库(版本 1)执行 upgrade/2/{方言}.sql 再做 Java 数据迁移后写版本 2;版本 2 再执行 upgrade/3/{方言}.sql 写版本 3;各环境的开源表由 {@link Environments} 处理。
  * 同时写入令牌签名密钥。
  */
 @Component
 public class SchemaInitializer implements SmartInitializingSingleton {
 
-    public static final String SCHEMA_VERSION = "2";
+    public static final String SCHEMA_VERSION = "3";
     /** 1.0 的同步游标名;1.1 起按环境 {@code oss.history.{env}} */
     public static final String LEGACY_HISTORY_CURSOR = "oss.history";
     public static final String LEGACY_MCP_CURSOR = "oss.mcp_audit";
@@ -81,6 +81,10 @@ public class SchemaInitializer implements SmartInitializingSingleton {
         }
         if ("1".equals(version)) {
             upgradeTo2(create);
+            version = "2";
+        }
+        if ("2".equals(version)) {
+            upgradeTo3(create);
         }
         if (settings.get(AuditChain.HEAD) == null) {
             chain.setHead(0, AuditChain.ZERO);
@@ -103,13 +107,30 @@ public class SchemaInitializer implements SmartInitializingSingleton {
             if (!create) {
                 String d = db.dialect().name().toLowerCase();
                 throw new IllegalStateException("团队版数据库需要升级到 schema 版本 2。请手工执行 META-INF/csap-team/schema/upgrade/2/" + d
-                        + ".sql,或设置 csap.team.database.create-tables=true 自动升级");
+                        + ".sql 和 upgrade/3/" + d + ".sql,或设置 csap.team.database.create-tables=true 自动升级");
             }
             runUpgradeScript(readScript("META-INF/csap-team/schema/upgrade/2/" + db.dialect().name().toLowerCase() + ".sql"));
         }
         migrateData();
-        settings.set("schema.version", SCHEMA_VERSION);
+        settings.set("schema.version", "2");
         log.info("团队版数据库已升级到 schema 版本 2");
+    }
+
+    // ---- 2 -> 3 ----
+
+    private void upgradeTo3(boolean create) {
+        log.info("团队版数据库升级:schema 版本 2 → 3");
+        boolean tablesPresent = db.tableExists("csap_team_doc_snapshot") && db.tableExists("csap_team_diff_ignore");
+        if (!tablesPresent) {
+            String d = db.dialect().name().toLowerCase();
+            if (!create) {
+                throw new IllegalStateException("团队版数据库需要升级到 schema 版本 3。请手工执行 META-INF/csap-team/schema/upgrade/3/" + d
+                        + ".sql,或设置 csap.team.database.create-tables=true 自动升级");
+            }
+            runUpgradeScript(readScript("META-INF/csap-team/schema/upgrade/3/" + d + ".sql"));
+        }
+        settings.set("schema.version", SCHEMA_VERSION);
+        log.info("团队版数据库已升级到 schema 版本 3");
     }
 
     /** Java 部分的数据迁移(契约 7);每一步都可重复执行。 */

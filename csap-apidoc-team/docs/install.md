@@ -210,6 +210,7 @@ csap:
 | `sync.history-seconds` | `10` | 检查"服务侧直接修改"的间隔(秒) |
 | `sync.settle-millis` | `3000` | 只处理写入超过这个时间的修改记录,避免并发事务漏记 |
 | `audit.retention-days` | `0` | 审计保留天数,`0` = 永久保留 |
+| `releases.keep-per-service` | `200` | (1.6)发布记录:每个环境、每个服务保留的文档快照数,见 [管理员手册](admin-guide.md#破坏性变更告警16) |
 | `trusted-proxies` | 空列表 | 信任其 `X-Forwarded-For` 的代理 IP 或 CIDR。不配置则审计里的 IP 是直连来源 |
 | `heartbeat-seconds` | `30` | 注册接口返回给服务的心跳周期(秒);3 个周期没有心跳视为实例离线 |
 | `session-hours` | `12` | 登录会话的滑动过期时间(小时) |
@@ -333,9 +334,11 @@ docker run -d --name csap-team -p 8090:8090 \
 
 1. **先备份数据库**(见下节)。
 2. 停止旧进程,替换 jar(或换新镜像),启动。
-3. 启动时缺表建表;表版本落后时(`csap_team_setting` 的 `schema.version`,1.0 为 `1`,1.1 为 `2`)自动执行增量升级脚本和数据迁移,成功后写入新版本。
+3. 启动时缺表建表;表版本落后时(`csap_team_setting` 的 `schema.version`,1.0 为 `1`,1.1 为 `2`,1.6 为 `3`)自动执行增量升级脚本和数据迁移,成功后写入新版本。
 4. `create-tables=false` 时不会自动升级,启动失败并提示手工执行升级脚本。
 5. 版本之间如有表结构变更,会在对应版本的发布说明里提供增量脚本和步骤。
+
+**→ 1.6**:表版本从 `2` 升到 `3`,只新增两张表(`csap_team_doc_snapshot`、`csap_team_diff_ignore`),不改已有的表。`create-tables=false` 时先备份,再由 DBA 执行 `META-INF/csap-team/schema/upgrade/3/{dialect}.sql`(源码仓库里在 `server/src/main/resources/META-INF/csap-team/schema/upgrade/3/`);从 1.0 直接升级要先执行 `upgrade/2/`,再执行 `upgrade/3/`。发布记录从升级后开始积累,每个服务第一次拉到的文档是基线。达梦、人大金仓的脚本未在真实库验证。
 
 **1.0 → 1.1** 的完整步骤、自动迁移内容、手工升级、审计导出格式变化和回退见 [升级指南](upgrade-1.1.md)。升级时 1.1 会给已有审计封存哈希链,审计很多时启动会多花一些时间。
 
