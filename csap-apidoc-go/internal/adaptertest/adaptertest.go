@@ -59,8 +59,6 @@ type Harness struct {
 	Build func(t *testing.T, cfg Config) http.Handler
 	// NoUndeclared:框架列不出路由(net/http)。
 	NoUndeclared bool
-	// NoSniff:没设 Content-Type 的 JSON 返回不过滤(gin 适配目前如此)。
-	NoSniff bool
 }
 
 type result struct {
@@ -164,7 +162,7 @@ func testFilter(t *testing.T, h Harness) {
 		!strings.Contains(body, `"name":"7"`) || !strings.Contains(body, `"code":"0"`) {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
-	if got := Do(app, "GET", "/api/noct", "").Body.String(); !h.NoSniff && (strings.Contains(got, `"b"`) || !strings.Contains(got, `"a":1`)) {
+	if got := Do(app, "GET", "/api/noct", "").Body.String(); strings.Contains(got, `"b"`) || !strings.Contains(got, `"a":1`) {
 		t.Fatalf("no content-type: %s", got)
 	}
 	if got := Do(app, "GET", "/api/raw", "").Body.String(); got != "not json" {

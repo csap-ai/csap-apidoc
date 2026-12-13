@@ -149,7 +149,7 @@
 ## 4.1 进度
 
 - 2026-12-13：第 1 批 T1、O2、O3 已合入 `dev/1.6.0`；O1 等官方数据库包。
-- 待修(1.6.0 内)：gin 适配器两个已有问题：配合 `gin.Recovery()` 时有返回规则的接口 panic 返回 200 空内容(应为 500)；handler 没设 `Content-Type` 的 JSON 返回不会被过滤(net/http 和新适配器会过滤)。
+- 已修：gin 适配器两个已有问题：配合 `gin.Recovery()` 时有返回规则的接口 panic 返回 200 空内容(应为 500)；handler 没设 `Content-Type` 的 JSON 返回不会被过滤(net/http 和新适配器会过滤)。
 - 已修：Go 返回类型为 map、无外层包装且配了返回规则时，整个返回被过滤成 `{}`（O4 实测发现）；改为按规则 include 路径做白名单。
 - 2026-12-13：第 2 批 O4（Rust 预览 M2）、T2→T3（细粒度权限 + OIDC）、T4（API 监控，已接 T2 权限）已合入 `dev/1.6.0`；合并后 Go、Rust、Java、团队版前后端全量测试通过。
 - 2026-12-13 联调（脚本 `scripts/it-1.6/run.py`，真实 jar + Docker 数据库 + Go / Java / Rust 服务）全部通过：

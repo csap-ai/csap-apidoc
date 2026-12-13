@@ -12,7 +12,7 @@ import (
 
 func TestConformance(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	adaptertest.Run(t, adaptertest.Harness{NoSniff: true, Build: func(_ *testing.T, cfg adaptertest.Config) http.Handler {
+	adaptertest.Run(t, adaptertest.Harness{Build: func(_ *testing.T, cfg adaptertest.Config) http.Handler {
 		r := gin.New()
 		if cfg.Filter {
 			r.Use(ResponseFilter(cfg.Doc))

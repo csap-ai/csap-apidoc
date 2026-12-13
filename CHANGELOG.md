@@ -72,6 +72,8 @@ are listed here.
 
 ### Fixed
 
+- **Go(gin)**: `gin.Recovery()` 装在 `ResponseFilter` 前面时,有返回规则的接口 panic 会返回 200 空内容;现在返回 Recovery 写的 500。
+- **Go(gin)**: handler 没设 `Content-Type` 的 JSON 返回不会被过滤;现在和 net/http、echo、chi、fiber 一样按内容识别 JSON 后过滤。
 - **Go**: 返回值是 map(如 `map[string]any`)、没有统一外层包装、又配了返回规则时,整个返回会被过滤成 `{}`。现在改用规则里 `include: true` 的路径做白名单;没有这样的规则就原样输出。
 
 ## [1.5.1] - 2026-11-27
