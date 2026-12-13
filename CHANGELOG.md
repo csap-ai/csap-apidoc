@@ -34,6 +34,10 @@ are listed here.
   `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
   have not been verified against a real database.
 
+### Fixed
+
+- **Go**: 返回值是 map(如 `map[string]any`)、没有统一外层包装、又配了返回规则时,整个返回会被过滤成 `{}`。现在改用规则里 `include: true` 的路径做白名单;没有这样的规则就原样输出。
+
 ## [1.5.1] - 2026-11-27
 
 Patch release, together with Go v0.3.1. No configuration changes.

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -104,8 +105,12 @@ func (b *builder) method(info GroupInfo, op *Operation, httpMethod, rawPath, nam
 	var mask *filter.Node
 	if mode := b.doc.filterMode(strategy.Key(info.Name, name)); mode != filter.ModeOff && len(mr.Response) > 0 && (op.resp != nil || b.wrapper(op) != nil) {
 		// 与 Java 一致:只有返回字段路径真正命中过规则的接口才过滤(ResponseRuleIndex.markResponseRule),
-		// 规则路径过期、和返回类型对不上时原样输出。返回值不是结构体(如 map)时无从判断,沿用路径规则。
-		if tr := b.collectTypeRules(op, mr); tr.hit || tr.root == nil {
+		// 规则路径过期、和返回类型对不上时原样输出。
+		// 返回值里没有结构体(如 map[string]any、无外层包装)时文档里没有字段可匹配,
+		// 直接用规则里 include: true 的路径当白名单;没有这样的路径就原样输出(以前会被裁成 {})。
+		if tr := b.collectTypeRules(op, mr); tr.root == nil {
+			mask = ruleIncludeMask(mr)
+		} else if tr.hit {
 			if mode == filter.ModeCsap {
 				mask = tr.csapMask()
 			} else {
@@ -125,6 +130,22 @@ func (b *builder) method(info GroupInfo, op *Operation, httpMethod, rawPath, nam
 		md.Parameters = removeHidden(md.Parameters, mc.docHidden)
 	}
 	return m, mask, mc.checks
+}
+
+// ruleIncludeMask 用返回规则里 include: true 的路径编译白名单掩码,没有则返回 nil(不过滤)。
+// 用于返回值里没有结构体、无法按类型匹配规则的接口。
+func ruleIncludeMask(mr strategy.MethodRules) *filter.Node {
+	var inc []string
+	for k, r := range mr.Response {
+		if r.Include != nil && *r.Include {
+			inc = append(inc, k)
+		}
+	}
+	if len(inc) == 0 {
+		return nil
+	}
+	sort.Strings(inc)
+	return filter.Compile(inc, nil)
 }
 
 // mergeHeaderHints 按 全局 < 分组 < 接口 合并请求头建议,同名时后者覆盖,保持首次出现的顺序。
