@@ -36,7 +36,7 @@ public class Api {
         return new Api(port, token);
     }
 
-    static String write(Object o) {
+    public static String write(Object o) {
         try {
             return MAPPER.writeValueAsString(o);
         } catch (java.io.IOException e) {

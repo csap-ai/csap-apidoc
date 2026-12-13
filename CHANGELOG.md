@@ -36,7 +36,7 @@ are listed here.
   option to turn off local passwords while keeping emergency administrators. Sessions and the
   audit log record the login method. LDAP is not supported. New settings under
   `csap.team.auth.*`, see the [SSO guide](csap-apidoc-team/docs/sso.md). Tested against a
-  built-in mock provider, not yet against a real Keycloak.
+  built-in mock provider and against Keycloak 26.8.
 
 - **DevTools dark mode.** DevTools follows the system theme by default and can be switched to
   light, dark or "follow system" from the header (also on the login page). The choice is stored

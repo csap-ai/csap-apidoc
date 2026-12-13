@@ -64,6 +64,12 @@ csap:
 4. 给客户端加 mapper:类型 **Group Membership**,Token Claim Name `groups`,关闭 **Full group path**(否则组名带 `/` 前缀,要在 `mappings` 里照样写上)。
 5. 把 Credentials 页的 secret 放进环境变量,`issuer` 填 `https://<keycloak>/realms/<realm>`。
 
+集成测试对 Keycloak 26.8 跑过登录、组映射和登出(默认跳过,需要本机 Docker 和镜像):
+
+```bash
+mvn test -DskipTests=false -Dcsap.keycloak.it=true -Dtest=KeycloakSsoIT -Dsurefire.failIfNoSpecifiedTests=false
+```
+
 ## 企业微信、钉钉、飞书
 
 这三家的扫码登录不是标准 OIDC(没有 ID Token 和 discovery),团队版不直接对接。接法是在中间放一个身份代理:
