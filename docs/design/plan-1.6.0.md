@@ -146,12 +146,19 @@
 
 做 T1、T2、T3、T4 之前，先写团队版 1.6 契约 `csap-apidoc-team/docs/design/team-1.6.md`。做法和 1.1 一样：契约先定，再分给各会话。
 
+## 4.1 进度
+
+- 2026-12-13：第 1 批 T1、O2、O3 已合入 `dev/1.6.0`；O1 等官方数据库包。
+- 待修(1.6.0 内)：gin 适配器两个已有问题：配合 `gin.Recovery()` 时有返回规则的接口 panic 返回 200 空内容(应为 500)；handler 没设 `Content-Type` 的 JSON 返回不会被过滤(net/http 和新适配器会过滤)。
+- T1 已知限制：服务启动中返回空接口列表会被记成"接口全部删除"；改忽略清单不重算已有记录。联调时确认是否要在 1.6.0 处理。
+
 ## 5. 发版
 
 1.6.0 是第一次统一发版，步骤如下：
 
 - **版本号**：Java 根 pom 改为 1.6.0；Go `internal/version` 改为 1.6.0；团队版 pom 和 `package.json` 改为 1.6.0；团队版依赖的 `csap-apidoc.version` 也改为 1.6.0。
-- **tag**：`v1.6.0`（Java 发布工作流会打）和 `csap-apidoc-go/v1.6.0`。不再打 `csap-apidoc-team/*` 这个 tag。
+- **tag**：`v1.6.0`（Java 发布工作流会打）和 `csap-apidoc-go/v1.6.0`；Go 的 echo、chi、fiber 适配器是独立子模块，还要各打一个 `csap-apidoc-go/adapter/{echo,chi,fiber}/v1.6.0`，并在打完后确认外部项目能 `go get`。不再打 `csap-apidoc-team/*` 这个 tag。
+- **Go 内嵌页面**：发版前运行 `csap-apidoc-go/scripts/sync-ui.sh` 同步 DevTools / 文档页（含 1.6.0 的暗黑模式），再跑 `go test ./ui/`。
 - **GitHub Release**：只建一个 `v1.6.0`，说明分 Java / Go / 团队版（/ Rust）几段，附团队版 jar 和 sha256。
 - **CHANGELOG**：根目录 `CHANGELOG.md` 和团队版 CHANGELOG 都写 1.6.0。是否合并成一个文件，见 6.6。
 - **同步**：gitee。
