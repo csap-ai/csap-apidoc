@@ -17,9 +17,9 @@ public final class MetricsOverheadBench {
     public static void main(String[] args) throws InterruptedException {
         MetricsCollector c = new MetricsCollector();
         for (int threads : new int[]{1, 8}) {
-            for (String mode : new String[]{"同一个接口", "不同接口"}) {
+            for (String mode : new String[]{"基线(只取两次时间,不记录)", "同一个接口", "不同接口"}) {
                 for (int round = 0; round < 3; round++) {
-                    long ns = run(c, threads, "同一个接口".equals(mode));
+                    long ns = run(mode.startsWith("基线") ? null : c, threads, "同一个接口".equals(mode));
                     if (round == 2) {
                         System.out.printf("%d 线程,%s:每个请求 %.0f ns%n", threads, mode, (double) ns / N);
                     }
@@ -42,7 +42,12 @@ public final class MetricsOverheadBench {
                 }
                 for (int i = 0; i < N; i++) {
                     long start = System.nanoTime();
-                    c.record("GET", route, 200, System.nanoTime() - start);
+                    long took = System.nanoTime() - start;
+                    if (c != null) {
+                        c.record("GET", route, 200, took);
+                    } else if (took < 0) {
+                        System.out.println(route);
+                    }
                 }
             });
             list[t].start();
