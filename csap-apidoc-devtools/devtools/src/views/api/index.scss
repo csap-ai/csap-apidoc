@@ -1,14 +1,14 @@
 .api-container {
   height: calc(100vh - 84px);
   display: flex;
-  background: #f0f2f5;
+  background: var(--dt-bg-page);
 
   .api-sidebar {
     width: 280px;
     min-width: 240px;
     max-width: 400px;
-    background: #fff;
-    border-right: 2px solid #e8e8e8;
+    background: var(--csap-bg-primary);
+    border-right: 2px solid var(--csap-split);
     overflow-y: auto;
     resize: horizontal;
     box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
@@ -17,19 +17,19 @@
 
     .home-button {
       padding: 16px;
-      border-bottom: 2px solid #e8e8e8;
+      border-bottom: 2px solid var(--csap-split);
       cursor: pointer;
       transition: all 0.3s;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      color: #666;
-      background: #fafafa;
+      color: var(--csap-text-secondary);
+      background: var(--csap-bg-muted);
 
       &:hover {
-        background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%);
-        color: #1890ff;
+        background: var(--dt-primary-soft);
+        color: var(--dt-primary-text);
         box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2);
       }
 
@@ -37,14 +37,14 @@
         background: linear-gradient(135deg, #1890ff 0%, #36cfc9 100%);
         color: #fff;
         box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
-        border-left: 4px solid #0050b3;
+        border-left: 4px solid var(--dt-primary-border);
       }
     }
 
     .controller-search {
       padding: 12px;
-      border-bottom: 1px solid #f0f0f0;
-      background: #fafafa;
+      border-bottom: 1px solid var(--csap-split);
+      background: var(--csap-bg-muted);
       flex-shrink: 0;
 
       :global {
@@ -52,7 +52,7 @@
           border-radius: 4px;
 
           &:hover, &:focus, &:focus-within {
-            border-color: #1890ff;
+            border-color: var(--dt-primary-border);
             box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.1);
           }
         }
@@ -64,7 +64,7 @@
       overflow-y: auto;
       .controller-item {
         padding: 12px;
-        border-bottom: 1px solid #f0f0f0;
+        border-bottom: 1px solid var(--csap-split);
         cursor: pointer;
         transition: all 0.2s;
         position: relative;
@@ -73,14 +73,14 @@
         gap: 4px;
 
         &:hover {
-          background: linear-gradient(90deg, #f5f5f5 0%, #fafafa 100%);
-          border-left: 2px solid #69c0ff;
+          background: var(--csap-bg-hover);
+          border-left: 2px solid var(--dt-primary-border);
         }
 
         &.active {
-          background: linear-gradient(90deg, #e6f7ff 0%, #f0f9ff 100%);
-          border-left: 3px solid #1890ff;
-          color: #1890ff;
+          background: var(--dt-primary-soft);
+          border-left: 3px solid var(--dt-primary-border);
+          color: var(--dt-primary-text);
           box-shadow: inset 0 0 0 1px rgba(24, 144, 255, 0.1);
         }
 
@@ -94,7 +94,7 @@
 
         .controller-desc {
           font-size: 11px;
-          color: #999;
+          color: var(--dt-text-hint);
           margin: 0;
           overflow: hidden;
           white-space: nowrap;
@@ -110,24 +110,24 @@
     overflow-y: auto;
 
     .api-info {
-      background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+      background: var(--csap-bg-card-gradient);
       padding: 8px 12px;
       margin-bottom: 12px;
       border-radius: 6px;
       display: flex;
       flex-wrap: wrap;
       gap: 20px;
-      border: 1px solid #e0e4e8;
+      border: 1px solid var(--csap-split);
 
       p {
         margin: 0;
         font-size: 13px;
         line-height: 1.8;
-        color: #333;
+        color: var(--csap-text-primary);
 
         strong {
           margin-right: 6px;
-          color: #1890ff;
+          color: var(--dt-primary-text);
           font-weight: 600;
         }
       }
@@ -139,7 +139,7 @@
           border-radius: 6px;
 
           &:hover, &:focus, &:focus-within {
-            border-color: #1890ff;
+            border-color: var(--dt-primary-border);
             box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.1);
           }
         }
@@ -180,7 +180,7 @@
         font-size: 13px;
 
         .ant-table-thead > tr > th {
-          background: #fafafa;
+          background: var(--csap-bg-muted);
           font-weight: 600;
           padding: 10px 8px;
         }
@@ -201,7 +201,7 @@
     .placeholder {
       text-align: center;
       padding: 60px 20px;
-      color: #999;
+      color: var(--dt-text-hint);
       font-size: 16px;
     }
 
@@ -210,7 +210,7 @@
       .dashboard-header {
         text-align: center;
         padding: 40px 20px 20px;
-        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        background: var(--dt-hint-bg);
         border-radius: 12px;
         margin-bottom: 24px;
 
@@ -285,7 +285,7 @@
   .ant-table-tbody tr.editing-row,
   .ant-table-tbody > tr.editing-row,
   table.ant-table tbody tr.editing-row {
-    background: linear-gradient(90deg, #e6f7ff 0%, #f0f9ff 100%) !important;
+    background: var(--dt-primary-soft) !important;
     box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2) !important;
     position: relative !important;
 
@@ -293,14 +293,14 @@
     animation: editingPulse 2s ease-in-out infinite;
 
     &:hover {
-      background: linear-gradient(90deg, #bae7ff 0%, #d6f4ff 100%) !important;
+      background: var(--dt-primary-soft) !important;
       box-shadow: 0 2px 12px rgba(24, 144, 255, 0.4) !important;
     }
 
     // 确保所有单元格都有样式
     td {
       font-weight: 500 !important;
-      color: #1890ff !important;
+      color: var(--dt-primary-text) !important;
       background: transparent !important;
     }
   }

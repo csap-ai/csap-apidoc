@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **DevTools dark mode.** DevTools follows the system theme by default and can be switched to
+  light, dark or "follow system" from the header (also on the login page). The choice is stored
+  in the browser under the same key as the docs page (`csap-apidoc:theme`), so `/csap-api.html`
+  and `/devtools-ui` always show the same theme.
+
 ## [1.5.1] - 2026-11-27
 
 Patch release, together with Go v0.3.1. No configuration changes.

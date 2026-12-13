@@ -151,7 +151,7 @@ const McpManagement: React.FC = () => {
     if (newWrites.length > 0) {
       Modal.confirm({
         title: t.writeConfirm,
-        icon: <SafetyOutlined style={{ color: '#fa8c16' }} />,
+        icon: <SafetyOutlined style={{ color: 'var(--dt-warning-text)' }} />,
         content: (
           <ul className="mcp-confirm-list">
             {newWrites.map(r => (

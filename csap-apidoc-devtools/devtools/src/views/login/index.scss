@@ -473,3 +473,40 @@
   }
 }
 
+
+.login-theme-switcher {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+}
+
+// 暗色:左侧品牌区本来就是深色,只处理右侧表单。
+html[data-theme='dark'] .login-container .login-right {
+  background: var(--csap-bg-secondary);
+  box-shadow: -5px 0 30px rgba(0, 0, 0, 0.5);
+
+  .card-header .login-title {
+    background: linear-gradient(135deg, #8fb8e0 0%, #5CD5C8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  .card-header .login-subtitle,
+  .login-footer .tips {
+    color: var(--csap-text-secondary);
+  }
+
+  .login-footer {
+    border-top-color: var(--csap-split);
+  }
+
+  .login-form .login-input {
+    border-color: var(--csap-border);
+
+    &:hover,
+    &.ant-input-affix-wrapper-focused {
+      border-color: #5CD5C8;
+    }
+  }
+}

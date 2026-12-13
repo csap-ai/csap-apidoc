@@ -209,3 +209,18 @@
   }
 }
 
+
+html[data-theme='dark'] .wscn-http404 {
+  .bullshit__oops {
+    color: #69b1ff;
+  }
+
+  .bullshit__headline {
+    color: var(--csap-text-primary);
+  }
+
+  // 插图自带浅色底,压暗一些避免刺眼
+  .pic-404 {
+    filter: brightness(0.8);
+  }
+}

@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useUserStore } from '@/store'
+import ThemeSwitcher from '@/components/ThemeSwitcher'
 import './index.scss'
 
 interface LoginFormValues {
@@ -39,6 +40,7 @@ const Login: React.FC = () => {
 
   return (
     <div className="login-container">
+      <ThemeSwitcher className="login-theme-switcher" />
       {/* 左侧产品介绍区域 */}
       <div className="login-left">
         <div className="left-content">

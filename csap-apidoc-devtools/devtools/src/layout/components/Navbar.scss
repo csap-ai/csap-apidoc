@@ -2,7 +2,7 @@
   height: 50px;
   overflow: hidden;
   position: relative;
-  background: #fff;
+  background: var(--csap-bg-primary);
   box-shadow: 0 1px 4px rgba(0,21,41,.08);
   display: flex;
   align-items: center;
@@ -45,7 +45,7 @@
       background: rgba(24, 144, 255, 0.05);
       
       .navbar-title {
-        color: #1890ff;
+        color: var(--dt-primary-text);
       }
     }
 
@@ -62,7 +62,7 @@
     .navbar-title {
       font-size: 18px;
       font-weight: 600;
-      color: #1890ff;
+      color: var(--dt-primary-text);
       letter-spacing: 1px;
       transition: color 0.3s;
       white-space: nowrap;
@@ -75,6 +75,9 @@
 
   .right-menu {
     float: right;
+    display: flex;
+    align-items: center;
+    gap: 12px;
     height: 100%;
     line-height: 50px;
 
@@ -87,7 +90,7 @@
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
-      color: #5a5e66;
+      color: var(--csap-text-secondary);
       vertical-align: text-bottom;
 
       &.hover-effect {
