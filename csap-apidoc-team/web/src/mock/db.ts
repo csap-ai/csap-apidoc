@@ -2,7 +2,7 @@
 import { createTwoFilesPatch } from 'diff';
 import type {
   AuditRecord, Change, ChangeItem, ChangeStatus, ConflictItem, DocPayload, Env, EnvDiffService, McpAuditRecord, Member, OpenChange, PresenceEntry,
-  Project, ProjectRole, ReleaseDetail, DiffIgnore, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
+  MetricAlert, MetricRule, Project, ProjectRole, ReleaseDetail, DiffIgnore, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
 } from '@/api/types';
 import { fixtureDocs, seedRules } from './fixtures';
 
@@ -53,6 +53,8 @@ export interface Db {
   /** 发布记录,新的在前;projectId / projectName 在读取时按服务当前归属补 */
   releases: ReleaseDetail[];
   ignores: Record<string, DiffIgnore>;
+  metricRules: MetricRule[];
+  metricAlerts: MetricAlert[];
   deliveries: WebhookDelivery[];
   tokens: TokenInfo[];
   sessionUserId: number | null;
@@ -64,7 +66,7 @@ export let db: Db = emptyDb();
 function emptyDb(scenario: Scenario = 'multi'): Db {
   return {
     scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
-    comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], releases: [], ignores: {}, deliveries: [], tokens: [],
+    comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], releases: [], ignores: {}, metricRules: [], metricAlerts: [], deliveries: [], tokens: [],
     sessionUserId: null,
   };
 }
@@ -218,6 +220,7 @@ export function seedDemo(adminDisplay = '管理员') {
   db.tokens.push({ id: nid(), name: '订单服务注册', prefix: 'csapt_Ab', scope: 'REGISTER', projectId: pOrder.id, env: multi ? 'dev' : null, createdBy: '管理员', createdAt: t0 - 86400000, lastUsedAt: t0 - 30000, revoked: false });
   db.webhooks.push({ id: nid(), projectId: pOrder.id, name: '订单群通知', kind: 'WECOM', url: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=***', hasSecret: false, events: ['change.submitted', 'change.published'], enabled: true, environments: multi ? ['prod'] : [] });
   seedReleases(multi, t0);
+  seedMetrics(multi, t0);
   db.mcp.push(
     { id: nid(), env: defaultEnvKey(), service: 'order-service', at: t0 - 600000, caller: 'ide-agent', remoteAddress: '10.0.0.8', tool: 'search_api', target: '/api/orders/create', arguments: '{"q":"订单"}', status: 200, success: true, result: '命中 3 条', durationMs: 42 },
     { id: nid(), env: defaultEnvKey(), service: 'user-service', at: t0 - 300000, caller: 'ide-agent', remoteAddress: '10.0.0.8', tool: 'try_api', target: '/api/users/profile', arguments: '{}', status: 401, success: false, result: '未登录', durationMs: 18 },
@@ -243,6 +246,12 @@ export function seedDemo(adminDisplay = '管理员') {
     // 演示"有人正在编辑":李四(常驻,不过期)正在开发环境编辑这条规则
     db.presence.push({ env: 'dev', service: 'order-service', ruleKey: key, userId: ls.id, since: t0 - 120000, lastSeen: t0, sticky: true });
   }
+}
+
+function seedMetrics(multi: boolean, t0: number) {
+  const env = multi ? 'dev' : 'default';
+  db.metricRules.push({ id: nid(), name: '订单慢接口', projectId: db.projects[0].id, service: null, env: null, metric: 'P95', threshold: 500, windowMinutes: 5, minRequests: 20, enabled: true, createdBy: 'zhangsan' });
+  db.metricAlerts.push({ ruleId: db.metricRules[0].id, ruleName: '订单慢接口', metric: 'P95', threshold: 500, env, service: 'order-service', method: 'POST', path: '/api/orders', value: 812.4, since: t0 - 600_000 });
 }
 
 function seedReleases(multi: boolean, t0: number) {

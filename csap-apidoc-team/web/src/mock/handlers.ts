@@ -728,6 +728,65 @@ route('put', '/services/:service/diff-ignore', ({ params, body }) => {
   return db.ignores[s.service];
 });
 
+// ---------- 接口监控(team-1.6 §4) ----------
+/** 演示数据:每个可见服务两个接口,随时间做点起伏 */
+const metricEndpoints = [
+  { method: 'GET', path: '/api/orders/{id}', perStep: 40, p95Ms: 35, p99Ms: 90, s5: 0 },
+  { method: 'POST', path: '/api/orders', perStep: 10, p95Ms: 620, p99Ms: 900, s5: 1 },
+];
+route('get', '/metrics', ({ q }) => {
+  const u = M.currentUser();
+  const env = q.get('env'); if (env) M.envOf(env);
+  const to = num(q.get('to')) || Date.now();
+  const from = num(q.get('from')) || to - 3_600_000;
+  const range = to - from;
+  const step = range <= 7_200_000 ? 60_000 : range <= 43_200_000 ? 300_000 : range <= 86_400_000 ? 900_000 : range <= 604_800_000 ? 3_600_000 : 21_600_000;
+  const services = db.services.filter((s) => svcVisible(u, s))
+    .filter((s) => !q.get('projectId') || s.projectId === Number(q.get('projectId')))
+    .filter((s) => !q.get('service') || s.service === q.get('service'))
+    .filter((s) => s.service === 'order-service');
+  const eps = services.flatMap((s) => metricEndpoints.map((e) => ({ service: s.service, ...e })))
+    .filter((e) => !q.get('path') || (e.path === q.get('path') && e.method === q.get('method')));
+  const stats = (rows: typeof eps, steps: number) => {
+    const count = rows.reduce((n, e) => n + e.perStep * steps, 0);
+    const s5xx = rows.reduce((n, e) => n + e.s5 * steps, 0);
+    const p95Ms = Math.max(0, ...rows.map((e) => e.p95Ms));
+    const p99Ms = Math.max(0, ...rows.map((e) => e.p99Ms));
+    return { count, s4xx: 0, s5xx, errorRate: count ? Math.round((s5xx * 100000) / count) / 1000 : 0, avgMs: p95Ms / 3, p50Ms: p95Ms / 4, p95Ms, p99Ms, maxMs: p99Ms * 1.2 };
+  };
+  const steps = Math.floor(range / step);
+  const series = eps.length ? Array.from({ length: steps }, (_, i) => ({ at: Math.floor(from / step) * step + (i + 1) * step, ...stats(eps, 1) })) : [];
+  return {
+    from, to, stepMillis: step, total: stats(eps, steps), series,
+    endpoints: eps.map((e) => ({ service: e.service, method: e.method, path: e.path, ...stats([e], steps) })),
+  };
+});
+const metricRuleAccess = (u: User, projectId: number | null) => { if (projectId == null) M.requireAdmin(u); else M.requireRole(u, projectId, ['ADMIN', 'MAINTAINER']); };
+const metricRule = (id: string) => { const r = db.metricRules.find((x) => x.id === Number(id)); if (!r) throw new HttpErr(404, 'NOT_FOUND', '告警规则不存在'); return r; };
+route('get', '/metrics/rules', () => { const u = M.currentUser(); const ids = M.visibleProjectIds(u); return db.metricRules.filter((r) => r.projectId == null || ids.includes(r.projectId)); });
+route('get', '/metrics/alerts', () => { const u = M.currentUser(); return db.metricAlerts.filter((a) => db.services.some((s) => s.service === a.service && svcVisible(u, s))); });
+route('post', '/metrics/rules', ({ body }) => {
+  const u = M.currentUser(); metricRuleAccess(u, body.projectId ?? null);
+  if (!body.name) throw bad('名称必填');
+  const r = { ...body, id: ++db.seq, createdBy: u.username };
+  db.metricRules.push(r);
+  M.logAudit({ ...M.auditBy(u), action: 'metric_rule.create', projectId: r.projectId, reason: r.name });
+  return r;
+});
+route('patch', '/metrics/rules/:id', ({ params, body }) => {
+  const u = M.currentUser(); const r = metricRule(params.id); metricRuleAccess(u, r.projectId);
+  Object.assign(r, body);
+  metricRuleAccess(u, r.projectId);
+  if (r.enabled === false) db.metricAlerts = db.metricAlerts.filter((a) => a.ruleId !== r.id);
+  return r;
+});
+route('delete', '/metrics/rules/:id', ({ params }) => {
+  const u = M.currentUser(); const r = metricRule(params.id); metricRuleAccess(u, r.projectId);
+  db.metricRules = db.metricRules.filter((x) => x !== r);
+  db.metricAlerts = db.metricAlerts.filter((a) => a.ruleId !== r.id);
+  return undefined;
+});
+
 // ---------- 令牌 ----------
 const b62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 route('get', '/tokens', () => { M.requireAdmin(M.currentUser()); return db.tokens; });
