@@ -1,0 +1,16 @@
+[package]
+name = "csap-apidoc-derive"
+description = "csap-apidoc 的 #[derive(ApiType)]"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
