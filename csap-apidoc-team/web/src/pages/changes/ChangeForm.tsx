@@ -7,7 +7,7 @@ import { changeApi, projectApi, ruleApi, serviceApi } from '@/api/endpoints';
 import type { ServiceInfo } from '@/api/types';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
-import { canWrite } from '@/auth/permissions';
+import { canWrite, canWriteService } from '@/auth/permissions';
 import { useEnv } from '@/env/EnvContext';
 import { EnvTag } from '@/components/EnvSwitcher';
 import { OpenChangesNotice, PresenceNotice, useDebounced } from '@/components/PresenceNotice';
@@ -124,7 +124,7 @@ export default function ChangeForm() {
     }
   };
 
-  const svcOptions = (services.data ?? []).map((s: ServiceInfo) => ({ value: s.service, label: s.service }));
+  const svcOptions = (services.data ?? []).filter((s) => canWriteService(me, s)).map((s: ServiceInfo) => ({ value: s.service, label: s.service }));
   const proj = (projects.data ?? []).find((p) => p.id === projectId);
 
   return (

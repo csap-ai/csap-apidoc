@@ -61,6 +61,14 @@ export const serviceApi = {
   remove: (service: string, env?: string) => request<void>(`/services/${encodeURIComponent(service)}`, { method: 'DELETE', query: { env } }),
 };
 
+export const permissionApi = {
+  get: (service: string) => request<T.ServicePermissions>(`/services/${encodeURIComponent(service)}/permissions`),
+  setMember: (service: string, userId: number, role: T.ServiceRoleOverride | null) =>
+    request<void>(`/services/${encodeURIComponent(service)}/permissions/members/${userId}`, { method: 'PUT', body: { role } }),
+  setApi: (service: string, b: { apiKey: string; minRole: T.ApiMinRole | null; rulesLocked: boolean }) =>
+    request<void>(`/services/${encodeURIComponent(service)}/permissions/api`, { method: 'PUT', body: b }),
+};
+
 export const docApi = {
   get: async (service: string, env?: string): Promise<T.DocResult> => {
     const res = await requestRaw(`/docs/${encodeURIComponent(service)}`, { query: { env } });

@@ -226,6 +226,18 @@ public class ChangeService {
         return items.stream().allMatch(it -> scope.canView(it.service(), it.ruleKey(), projectId));
     }
 
+    private static Role lowestRole(Scope scope, long projectId, List<Item> items) {
+        Role lowest = Role.MAINTAINER;
+        for (Item it : items) {
+            Role r = scope.role(it.service(), projectId);
+            if (r == null) {
+                return null;
+            }
+            lowest = lowest.atLeast(r) ? r : lowest;
+        }
+        return lowest;
+    }
+
     private static boolean allAtLeast(Scope scope, long projectId, List<Item> items, Role min) {
         return items.stream().allMatch(it -> {
             Role r = scope.role(it.service(), projectId);
@@ -286,6 +298,10 @@ public class ChangeService {
         m.put("commentCount", commentCount(c.id()));
         List<Item> items = items(c.id());
         m.put("itemCount", items.size());
+        if (scope != null) {
+            // 本人在这张单涉及的服务上的最低有效角色,前端据此决定能否审批、撤回
+            m.put("myRole", lowestRole(scope, c.projectId(), items));
+        }
         boolean open = isOpen(c.status());
         boolean readable = env != null && env.isUp();
         List<Map<String, Object>> out = new ArrayList<>();

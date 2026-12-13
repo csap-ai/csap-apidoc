@@ -159,6 +159,18 @@ public class AuthController {
                 projects.add(project(r[0], r[1], r[2]));
             }
         }
+        // 服务级覆盖可能让本人在个别服务上高于项目角色,前端据此决定是否给出"新建修改单"等入口
+        for (Object[] r : db.query("SELECT s.project_id, r.role FROM csap_team_service_role r JOIN csap_team_project_service s"
+                        + " ON s.service = r.service WHERE r.user_id = ?",
+                (rs, i) -> new Object[] {rs.getLong(1), rs.getString(2)}, u.id())) {
+            Role override = Role.parse((String) r[1]);
+            for (Map<String, Object> p : projects) {
+                Role current = Role.parse((String) p.get("maxServiceRole"));
+                if (override != null && current != null && r[0].equals(p.get("id")) && override.atLeast(current)) {
+                    p.put("maxServiceRole", override.name());
+                }
+            }
+        }
         m.put("projects", projects);
         return m;
     }
@@ -168,6 +180,7 @@ public class AuthController {
         p.put("id", id);
         p.put("name", name);
         p.put("role", role);
+        p.put("maxServiceRole", role);
         return p;
     }
 

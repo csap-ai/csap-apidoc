@@ -169,8 +169,45 @@ route('get', '/envs', () => {
 });
 
 // ---------- 服务 ----------
+// 权限接口:只模拟管理界面需要的部分,按角色过滤的完整行为由后端测试覆盖
+const permService = (name: string) => {
+  const u = M.currentUser(); const s = svc(name);
+  if (M.serviceRole(u, s) !== 'MAINTAINER') throw new HttpErr(403, 'FORBIDDEN', '当前角色没有权限执行该操作');
+  return { u, s, canManageMembers: u.orgRole === 'ADMIN' || M.projectRole(u, s.projectId) === 'MAINTAINER' };
+};
+route('get', '/services/:service/permissions', ({ params }) => {
+  const { s, canManageMembers } = permService(params.service);
+  const members = db.members.filter((m) => m.projectId === s.projectId).map((m) => {
+    const user = db.users.find((x) => x.id === m.userId)!;
+    const admin = user.orgRole === 'ADMIN';
+    const override = M.overrideOf(s.service, m.userId);
+    return { userId: m.userId, username: user.username, displayName: user.displayName, admin, projectRole: m.role, override, effectiveRole: admin ? 'MAINTAINER' : override ?? m.role };
+  });
+  const methods = (db.docs[s.service]?.data.apiList ?? []).flatMap((c) => c.methodList);
+  const apis = methods.map((m) => {
+    const a = db.apiAcls.find((x) => x.service === s.service && x.apiKey === m.key);
+    return { apiKey: m.key, title: m.value || m.name, methods: m.methods ?? [], paths: m.paths ?? [], minRole: a?.minRole ?? null, rulesLocked: !!a?.rulesLocked, updatedBy: null, updatedAt: null, inDoc: true };
+  });
+  return { service: s.service, projectId: s.projectId, canManageMembers, members, apis };
+});
+route('put', '/services/:service/permissions/members/:userId', ({ params, body }) => {
+  const { u, s, canManageMembers } = permService(params.service);
+  if (!canManageMembers) throw new HttpErr(403, 'FORBIDDEN', '只有项目维护者可以改服务角色');
+  const userId = Number(params.userId);
+  db.serviceRoles = db.serviceRoles.filter((r) => !(r.service === s.service && r.userId === userId));
+  if (body.role) db.serviceRoles.push({ service: s.service, userId, role: body.role });
+  M.logAudit({ ...M.auditBy(u), action: 'permission.service_role', service: s.service, projectId: s.projectId });
+  return { userId, override: body.role };
+});
+route('put', '/services/:service/permissions/api', ({ params, body }) => {
+  const { u, s } = permService(params.service);
+  db.apiAcls = db.apiAcls.filter((a) => !(a.service === s.service && a.apiKey === body.apiKey));
+  if (body.minRole || body.rulesLocked) db.apiAcls.push({ service: s.service, apiKey: body.apiKey, minRole: body.minRole, rulesLocked: !!body.rulesLocked });
+  M.logAudit({ ...M.auditBy(u), action: 'permission.api', service: s.service, projectId: s.projectId });
+  return {};
+});
 type User = ReturnType<typeof M.currentUser>;
-const svcVisible = (u: User, s: { projectId: number | null }) => u.orgRole === 'ADMIN' || (s.projectId != null && M.visibleProjectIds(u).includes(s.projectId));
+const svcVisible = (u: User, s: M.ServiceRow) => u.orgRole === 'ADMIN' || M.serviceRole(u, s) != null;
 const svc = (name: string) => { const s = db.services.find((x) => x.service === name); if (!s) throw new HttpErr(404, 'NOT_FOUND', '服务不存在'); return s; };
 route('get', '/services', ({ q }) => {
   const u = M.currentUser();
@@ -275,7 +312,10 @@ const ruleAccess = (service: string, envKey: string | null) => {
 route('get', '/rules/:service', ({ params, q }) => {
   const { env } = ruleAccess(params.service, q.get('env'));
   const rows = db.rules[env.key]?.[params.service] ?? {};
-  const items = Object.entries(rows).map(([ruleKey, r]) => ({ ruleKey, version: r.version, updatedBy: r.updatedBy, updatedAt: r.updatedAt }));
+  const items = Object.entries(rows).map(([ruleKey, r]) => {
+    const a = db.apiAcls.find((x) => x.service === params.service && x.apiKey === ruleKey);
+    return { ruleKey, version: r.version, updatedBy: r.updatedBy, updatedAt: r.updatedAt, minRole: a?.minRole ?? null, rulesLocked: !!a?.rulesLocked };
+  });
   return { service: params.service, version: Math.max(0, ...items.map((i) => i.version)), items };
 });
 route('get', '/rules/:service/item', ({ params, q }) => {

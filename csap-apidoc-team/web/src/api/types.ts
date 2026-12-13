@@ -8,7 +8,40 @@ export interface Me {
   username: string;
   displayName: string;
   orgRole: OrgRole;
-  projects: { id: number; name: string; role: ProjectRole }[];
+  /** maxServiceRole:本项目各服务上的最高有效角色(服务级覆盖可能高于项目角色) */
+  projects: { id: number; name: string; role: ProjectRole; maxServiceRole?: ProjectRole }[];
+}
+
+/** 接口敏感级别:只有该角色及以上可见 */
+export type ApiMinRole = 'DEVELOPER' | 'MAINTAINER';
+/** 服务级角色覆盖;NONE = 不可见 */
+export type ServiceRoleOverride = ProjectRole | 'NONE';
+export interface ServicePermissionMember {
+  userId: number;
+  username: string;
+  displayName: string;
+  admin: boolean;
+  projectRole: ProjectRole;
+  override: ServiceRoleOverride | null;
+  effectiveRole: ServiceRoleOverride;
+}
+export interface ServicePermissionApi {
+  apiKey: string;
+  title: string;
+  methods: string[];
+  paths: string[];
+  minRole: ApiMinRole | null;
+  rulesLocked: boolean;
+  updatedBy: string | null;
+  updatedAt: number | null;
+  inDoc: boolean;
+}
+export interface ServicePermissions {
+  service: string;
+  projectId: number | null;
+  canManageMembers: boolean;
+  members: ServicePermissionMember[];
+  apis: ServicePermissionApi[];
 }
 
 export interface User {
@@ -67,6 +100,8 @@ export interface ServiceInfo {
   service: string;
   projectId: number | null;
   projectName: string | null;
+  /** 本人在该服务上的有效角色(含服务级覆盖) */
+  myRole?: ProjectRole;
   /** 顶层字段取 env 参数所指环境;该环境没有记录时 baseUrl 为 null、status=OFFLINE */
   baseUrl: string | null;
   docPath: string;
@@ -129,6 +164,9 @@ export interface DocMethod {
   methodHeaders?: { key: string; value?: string; required?: boolean; description?: string }[];
   hidden?: boolean;
   status?: string;
+  /** 团队版标记:敏感接口、规则锁定 */
+  teamMinRole?: ApiMinRole;
+  teamRulesLocked?: boolean;
 }
 export interface DocController {
   value?: string;
@@ -157,6 +195,10 @@ export interface RuleListItem {
   version: number;
   updatedBy: string;
   updatedAt: number;
+  /** 敏感接口:只有该角色及以上可见 */
+  minRole?: ApiMinRole | null;
+  /** 规则锁定:仅维护者可改 */
+  rulesLocked?: boolean;
 }
 export interface RuleList {
   service: string;
@@ -225,6 +267,8 @@ export interface Change {
   reason: string;
   kind: ChangeKind;
   status: ChangeStatus;
+  /** 本人在这张单涉及的服务上的最低有效角色;null = 不再可见 */
+  myRole?: ProjectRole | null;
   author: UserRef;
   createdAt: number;
   updatedAt?: number;
