@@ -41,12 +41,21 @@ public class SessionTokens {
         return k;
     }
 
-    public record Claims(long userId, long issuedAt, long expiresAt, String pv) {
+    /**
+     * @param method    登录方式:{@code password} 或 {@code oidc:{id}}
+     * @param notAfter  滑动续期也不能超过的时刻;0 = 不限
+     */
+    public record Claims(long userId, long issuedAt, long expiresAt, String pv, String method, long notAfter) {
     }
 
     public String issue(long userId, String pv, long now, long ttlMs) {
-        String payload = B64.encodeToString(Json.write(Map.of("uid", userId, "iat", now, "exp", now + ttlMs, "pv", pv))
-                .getBytes(StandardCharsets.UTF_8));
+        return issue(userId, pv, now, ttlMs, LoginPolicy.PASSWORD, 0);
+    }
+
+    public String issue(long userId, String pv, long now, long ttlMs, String method, long notAfter) {
+        long exp = notAfter > 0 ? Math.min(now + ttlMs, notAfter) : now + ttlMs;
+        String payload = B64.encodeToString(Json.write(Map.of("uid", userId, "iat", now, "exp", exp, "pv", pv,
+                "lm", method, "abs", notAfter)).getBytes(StandardCharsets.UTF_8));
         String body = HEADER + "." + payload;
         return body + "." + B64.encodeToString(hmac(body));
     }
@@ -79,7 +88,8 @@ public class SessionTokens {
             if (exp <= now) {
                 return null;
             }
-            return new Claims(n.get("uid").asLong(), n.path("iat").asLong(), exp, n.path("pv").asText(""));
+            return new Claims(n.get("uid").asLong(), n.path("iat").asLong(), exp, n.path("pv").asText(""),
+                    n.path("lm").asText(LoginPolicy.PASSWORD), n.path("abs").asLong(0));
         } catch (IllegalArgumentException e) {
             return null;
         }

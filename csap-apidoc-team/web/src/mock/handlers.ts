@@ -78,6 +78,7 @@ route('post', '/auth/logout', () => {
   return undefined;
 });
 route('get', '/auth/me', () => M.meOf(M.currentUser()));
+route('get', '/auth/methods', () => db.authMethods);
 route('post', '/auth/password', ({ body }) => {
   const u = M.currentUser();
   if (u.password !== body.oldPassword) throw bad('当前密码不正确');

@@ -56,7 +56,7 @@ function Shell() {
             <Dropdown
               menu={{
                 items: [
-                  { key: 'pwd', label: t('nav.password'), onClick: () => navigate('/password') },
+                  ...(me?.hasPassword === false ? [] : [{ key: 'pwd', label: t('nav.password'), onClick: () => navigate('/password') }]),
                   { key: 'out', label: t('nav.logout'), onClick: () => void logout() },
                 ],
               }}

@@ -1,5 +1,7 @@
 package ai.csap.apidoc.team.auth;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,8 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ai.csap.apidoc.team.audit.AuditService;
 import ai.csap.apidoc.team.common.ApiException;
+import ai.csap.apidoc.team.config.TeamProperties;
 import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.db.Settings;
+import ai.csap.apidoc.team.sso.OidcClient;
+import ai.csap.apidoc.team.sso.OidcException;
+import ai.csap.apidoc.team.sso.OidcProviders;
 import ai.csap.apidoc.team.user.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,9 +40,13 @@ public class AuthController {
     private final Settings settings;
     private final Access access;
     private final Db db;
+    private final LoginPolicy policy;
+    private final OidcProviders providers;
+    private final OidcClient oidc;
 
     public AuthController(UserService users, PasswordService passwords, SessionTokens sessions, LoginGuard guard,
-                          AuthFilter filter, AuditService audit, Settings settings, Access access, Db db) {
+                          AuthFilter filter, AuditService audit, Settings settings, Access access, Db db, LoginPolicy policy,
+                          OidcProviders providers, OidcClient oidc) {
         this.users = users;
         this.passwords = passwords;
         this.sessions = sessions;
@@ -46,6 +56,9 @@ public class AuthController {
         this.settings = settings;
         this.access = access;
         this.db = db;
+        this.policy = policy;
+        this.providers = providers;
+        this.oidc = oidc;
     }
 
     @GetMapping("/setup/status")
@@ -70,7 +83,7 @@ public class AuthController {
             RequestContext.setActor(Actor.user(u.id(), u.username(), "CONSOLE", RequestContext.ip()));
             audit.log("setup.init").reason("组织 " + org.trim()).save();
             startSession(req, res, u);
-            return meInfo(u);
+            return meInfo(u, LoginPolicy.PASSWORD);
         }
     }
 
@@ -85,7 +98,7 @@ public class AuthController {
         }
         Actor anon = new Actor(Actor.USER, null, username.length() > 128 ? username.substring(0, 128) : username, "CONSOLE", ip);
         if (guard.isLocked(username, ip, now)) {
-            audit.logAs(anon, "auth.login.failed").reason("账号已锁定").save();
+            audit.logAs(anon, "auth.login.failed").reason("method=password; 账号已锁定").save();
             throw ApiException.locked("登录失败次数过多,账号已锁定 15 分钟");
         }
         UserService.UserRow u = users.byUsername(username);
@@ -96,25 +109,38 @@ public class AuthController {
         }
         if (!ok) {
             guard.fail(username, ip, now);
-            audit.logAs(anon, "auth.login.failed").reason(u != null && !"ACTIVE".equals(u.status()) ? "账号已停用" : "用户名或密码错误").save();
+            audit.logAs(anon, "auth.login.failed").reason("method=password; "
+                    + (u != null && !"ACTIVE".equals(u.status()) ? "账号已停用" : "用户名或密码错误")).save();
             throw ApiException.unauthorized("用户名或密码错误");
         }
         guard.success(username, ip);
+        // 密码对了再判断,猜不中密码的人看不出账号是否存在
+        if (!policy.passwordAllowed(u.username(), "ADMIN".equals(u.orgRole()))) {
+            audit.logAs(anon, "auth.login.failed").reason("method=password; 本地登录已关闭").save();
+            throw ApiException.forbidden("本地密码登录已关闭,请使用单点登录");
+        }
         startSession(req, res, u);
-        audit.logAs(Actor.user(u.id(), u.username(), "CONSOLE", ip), "auth.login").save();
-        return meInfo(u);
+        audit.logAs(Actor.user(u.id(), u.username(), "CONSOLE", ip), "auth.login").reason("method=password").save();
+        return meInfo(u, LoginPolicy.PASSWORD);
     }
 
     @PostMapping("/auth/logout")
     public Map<String, Object> logout(HttpServletRequest req, HttpServletResponse res) {
+        String method = loginMethod(req);
+        audit.log("auth.logout").reason("method=" + method).save();
         filter.clearSessionCookie(req, res);
-        return new LinkedHashMap<>();
+        Map<String, Object> out = new LinkedHashMap<>();
+        String url = providerLogoutUrl(method);
+        if (url != null) {
+            out.put("logoutUrl", url);
+        }
+        return out;
     }
 
     @GetMapping("/auth/me")
-    public Map<String, Object> me() {
+    public Map<String, Object> me(HttpServletRequest req) {
         SessionUser s = access.user();
-        return meInfo(users.byId(s.id()));
+        return meInfo(users.byId(s.id()), loginMethod(req));
     }
 
     @PostMapping("/auth/password")
@@ -130,6 +156,7 @@ public class AuthController {
         users.setPassword(u.id(), hash);
         audit.log("auth.password").save();
         long now = System.currentTimeMillis();
+        // SSO 账号进不到这里(没有可匹配的原密码);管理员给它设过密码后按密码会话处理
         filter.addSessionCookie(req, res, sessions.issue(u.id(), passwords.fingerprint(hash), now, filter.ttlMs()));
         return new LinkedHashMap<>();
     }
@@ -139,12 +166,40 @@ public class AuthController {
         filter.addSessionCookie(req, res, sessions.issue(u.id(), passwords.fingerprint(u.passwordHash()), now, filter.ttlMs()));
     }
 
-    private Map<String, Object> meInfo(UserService.UserRow u) {
+    private static String loginMethod(HttpServletRequest req) {
+        Object m = req.getAttribute(AuthFilter.LOGIN_METHOD);
+        return m == null ? LoginPolicy.PASSWORD : (String) m;
+    }
+
+    /** 提供方支持 RP 发起登出时返回跳转地址;提供方不可达不影响本地登出。 */
+    private String providerLogoutUrl(String method) {
+        if (!method.startsWith(LoginPolicy.OIDC_PREFIX)) {
+            return null;
+        }
+        TeamProperties.Provider p = providers.get(method.substring(LoginPolicy.OIDC_PREFIX.length()));
+        if (p == null) {
+            return null;
+        }
+        try {
+            String end = oidc.metadata(p).path("end_session_endpoint").asText("");
+            if (end.isEmpty()) {
+                return null;
+            }
+            return end + (end.indexOf('?') < 0 ? "?" : "&") + "client_id=" + URLEncoder.encode(p.getClientId(), StandardCharsets.UTF_8)
+                    + "&post_logout_redirect_uri=" + URLEncoder.encode(providers.publicUrl() + "/login", StandardCharsets.UTF_8);
+        } catch (OidcException e) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> meInfo(UserService.UserRow u, String method) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", u.id());
         m.put("username", u.username());
         m.put("displayName", u.displayName());
         m.put("orgRole", u.orgRole());
+        m.put("loginMethod", method);
+        m.put("hasPassword", u.passwordHash().startsWith("$2"));
         List<Map<String, Object>> projects = new ArrayList<>();
         if ("ADMIN".equals(u.orgRole())) {
             for (Object[] r : db.query("SELECT p.id, p.name, m.role FROM csap_team_project p LEFT JOIN csap_team_member m"

@@ -8,8 +8,18 @@ export interface Me {
   username: string;
   displayName: string;
   orgRole: OrgRole;
+  /** 当前会话的登录方式:password 或 oidc:{提供方} */
+  loginMethod?: string;
+  /** false = SSO 建的账号,没有本地密码 */
+  hasPassword?: boolean;
   /** maxServiceRole:本项目各服务上的最高有效角色(服务级覆盖可能高于项目角色) */
   projects: { id: number; name: string; role: ProjectRole; maxServiceRole?: ProjectRole }[];
+}
+
+/** 可用的登录方式 */
+export interface AuthMethods {
+  localLogin: boolean;
+  providers: { id: string; name: string }[];
 }
 
 /** 接口敏感级别:只有该角色及以上可见 */

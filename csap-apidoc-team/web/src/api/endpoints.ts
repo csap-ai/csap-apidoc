@@ -13,7 +13,11 @@ export const setupApi = {
 
 export const authApi = {
   login: (b: { username: string; password: string }) => post<T.Me>('/auth/login', b, true),
-  logout: () => post<void>('/auth/logout'),
+  /** SSO 会话且提供方支持时返回 logoutUrl,要跳过去一起退出 */
+  logout: () => post<{ logoutUrl?: string } | undefined>('/auth/logout'),
+  methods: () => request<T.AuthMethods>('/auth/methods', { silent: true }),
+  /** 整页跳转,不走 fetch */
+  oidcStartUrl: (provider: string, returnTo: string) => url(`/auth/oidc/${encodeURIComponent(provider)}/start`, { returnTo }),
   me: () => request<T.Me>('/auth/me', { silent: true }),
   password: (b: { oldPassword: string; newPassword: string }) => post<void>('/auth/password', b),
 };

@@ -1,6 +1,6 @@
 // mock 后端的内存数据库与业务逻辑,行为对照 docs/design/team-1.0.md 与 team-1.1.md。仅开发 / 测试使用。
 import { createTwoFilesPatch } from 'diff';
-import type { ApiMinRole, ServiceRoleOverride,
+import type { ApiMinRole, AuthMethods, ServiceRoleOverride,
   AuditRecord, Change, ChangeItem, ChangeStatus, ConflictItem, DocPayload, Env, EnvDiffService, McpAuditRecord, Member, OpenChange, PresenceEntry,
   Project, ProjectRole, ReleaseDetail, DiffIgnore, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
 } from '@/api/types';
@@ -60,6 +60,7 @@ export interface Db {
   deliveries: WebhookDelivery[];
   tokens: TokenInfo[];
   sessionUserId: number | null;
+  authMethods: AuthMethods;
 }
 
 const now = () => Date.now();
@@ -70,6 +71,7 @@ function emptyDb(scenario: Scenario = 'multi'): Db {
     scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], serviceRoles: [], apiAcls: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
     comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], releases: [], ignores: {}, deliveries: [], tokens: [],
     sessionUserId: null,
+    authMethods: { localLogin: true, providers: [] },
   };
 }
 const nid = () => ++db.seq;
