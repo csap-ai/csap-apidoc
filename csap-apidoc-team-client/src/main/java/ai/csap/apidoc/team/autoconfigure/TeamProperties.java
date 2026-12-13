@@ -58,6 +58,33 @@ public class TeamProperties {
      */
     private String docPath = "/csap/apidoc";
 
+    /**
+     * 接口监控上报。
+     */
+    private final Metrics metrics = new Metrics();
+
+    /**
+     * {@code csap.apidoc.team.metrics.*}
+     */
+    public static class Metrics {
+        /**
+         * 是否按接口统计调用次数、错误数和耗时并每分钟上报团队版。默认关闭;不采集参数和返回内容。
+         */
+        private boolean enabled = false;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    public Metrics getMetrics() {
+        return metrics;
+    }
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -122,6 +149,6 @@ public class TeamProperties {
         String masked = token == null || token.isEmpty() ? "" : "***";
         return "TeamProperties{enabled=" + enabled + ", url=" + url + ", token=" + masked +
                 ", service=" + service + ", baseUrl=" + baseUrl + ", instanceId=" + instanceId +
-                ", docPath=" + docPath + '}';
+                ", docPath=" + docPath + ", metrics.enabled=" + metrics.isEnabled() + '}';
     }
 }
