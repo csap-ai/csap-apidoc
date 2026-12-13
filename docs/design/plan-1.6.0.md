@@ -152,7 +152,17 @@
 - 待修(1.6.0 内)：gin 适配器两个已有问题：配合 `gin.Recovery()` 时有返回规则的接口 panic 返回 200 空内容(应为 500)；handler 没设 `Content-Type` 的 JSON 返回不会被过滤(net/http 和新适配器会过滤)。
 - 已修：Go 返回类型为 map、无外层包装且配了返回规则时，整个返回被过滤成 `{}`（O4 实测发现）；改为按规则 include 路径做白名单。
 - 2026-12-13：第 2 批 O4（Rust 预览 M2）、T2→T3（细粒度权限 + OIDC）、T4（API 监控，已接 T2 权限）已合入 `dev/1.6.0`；合并后 Go、Rust、Java、团队版前后端全量测试通过。
-- 待确认(联调时)：T4 压测有 2 项尾部耗时误差超过 1%（1.05%、1.83%），空闲机器重跑；敏感接口在监控里按方法 + 路径匹配，部署路径带额外前缀时可能对不上，用真实服务核对；T3 进行中的登录状态只存内存，仅支持单实例。
+- 2026-12-13 联调（脚本 `scripts/it-1.6/run.py`，真实 jar + Docker 数据库 + Go / Java / Rust 服务）全部通过：
+  - 升级：团队版 1.1.0 jar 建库 → 换 1.6 启动，PostgreSQL、MySQL 都通过（服务、审计记录、审计哈希链完整，新接口可用）；1.6 Go 客户端注册到 1.1.0 团队版正常。
+  - 多环境（PG，dev / test）：T1 dev 改版产生 BREAKING 记录（删接口、删字段）和 `docs.breaking`，test 不受影响；T2 不可见服务、敏感接口在服务列表、文档、搜索、发布记录、监控里都被过滤；T4 次数、5xx 与实际请求完全一致，出错率告警 `metrics.alert` 送达且不带敏感接口。
+  - Java 服务带 `context-path=/ctx`：监控路径去掉了 context-path，与文档路径一致，敏感接口能匹配上（T4 担心的问题不存在）。
+  - Rust 服务手工登记后，团队版文档中心能拉到并展示。
+  - 真实 Keycloak 26.8 SSO 测试（`KeycloakSsoIT`）在合并后代码上通过。
+  - 页面：发布记录、接口监控、权限管理在浏览器里看过，正常。
+- 联调发现：
+  - **团队版 jar 只打包已有的 `web/dist`，不会重新构建前端**；本地用旧的 `web/dist` 打出的 jar 没有 1.6 的新页面。发版步骤已补上（见第 5 节）。
+  - T4 压测重跑（机器空闲）：次数、错误数完全一致，开启采集无可见开销；耗时 36 项中 3 项超过 1%（1.03%、1.27%、2.87%），都是 400 ms 错误接口的尾部。原因是直方图在 400 ms 处桶宽约 1%（4 ms），再加上 `ab` 在客户端计时、多算了建连和排队，不是统计错误。**待定**：验收标准改为"平均值和 P50 ≤ 1%，P95 / P99 ≤ 1% + 一个桶宽"，或者接受现状。
+- 仍待确认：T3 进行中的登录状态只存内存，仅支持单实例（文档已写明）。
 - T1 已知限制：服务启动中返回空接口列表会被记成"接口全部删除"；改忽略清单不重算已有记录。联调时确认是否要在 1.6.0 处理。
 
 ## 5. 发版
@@ -161,6 +171,8 @@
 
 - **版本号**：Java 根 pom 改为 1.6.0；Go `internal/version` 改为 1.6.0；团队版 pom 和 `package.json` 改为 1.6.0；团队版依赖的 `csap-apidoc.version` 也改为 1.6.0。
 - **tag**：`v1.6.0`（Java 发布工作流会打）和 `csap-apidoc-go/v1.6.0`；Go 的 echo、chi、fiber 适配器是独立子模块，还要各打一个 `csap-apidoc-go/adapter/{echo,chi,fiber}/v1.6.0`，并在打完后确认外部项目能 `go get`。不再打 `csap-apidoc-team/*` 这个 tag。
+- **团队版前端**：打 jar 前先在 `csap-apidoc-team/web` 运行 `npm ci && npm run build`（jar 只打包已有的 `web/dist`），打完用 `unzip -l` 确认 `static/assets` 是新的。
+- **联调回归**：发版前跑一次 `scripts/it-1.6/run.py`。
 - **Go 内嵌页面**：发版前运行 `csap-apidoc-go/scripts/sync-ui.sh` 同步 DevTools / 文档页（含 1.6.0 的暗黑模式），再跑 `go test ./ui/`。
 - **GitHub Release**：只建一个 `v1.6.0`，说明分 Java / Go / 团队版（/ Rust）几段，附团队版 jar 和 sha256。
 - **CHANGELOG**：根目录 `CHANGELOG.md` 和团队版 CHANGELOG 都写 1.6.0。是否合并成一个文件，见 6.6。
