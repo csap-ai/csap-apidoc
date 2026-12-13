@@ -2,7 +2,7 @@
 
 CSAP Apidoc 的 Rust 实现,协议为 Apache-2.0。文档协议、YAML 规则文件和校验行为与 Java 版、Go 版一致。
 
-> **状态:预览(1.6.0)**。API 可能调整;crate 名还没定,**尚未发布到 crates.io**。目前只支持 axum 0.8。
+> **状态:预览(1.6.0)**。API 可能调整,**尚未发布到 crates.io**。目前只支持 axum 0.8。
 
 ## 支持范围
 
@@ -89,7 +89,7 @@ cargo run -p axum-basic   # http://127.0.0.1:8085/csap/apidoc
 - 规则只从 YAML 读,不写回;字段模板、`mock` 段会被忽略。
 - 全局请求头建议、认证建议(`@DocGlobalHeader`、`@DocAuth`)还不支持。
 - `u32` 的类型名是 `Long`(Go 的 `uint32` 是 `Integer`),避免合法的大数被类型校验拦下。
-- 隐藏的接口、分组不进文档,但**过滤和校验照常**(Go 版隐藏后两者都不做)。
+- 隐藏的接口、分组不进文档,但**过滤和校验照常**(已定保留此行为,Go 版目前隐藏后两者都不做,以后对齐)。
 - 校验拦截返回的错误体不会再被返回过滤裁剪。
 - 返回类型不是结构体(如 map)且没有外层包装时,按规则里 `include: true` 的键过滤(Go 版目前会裁成 `{}`)。
 - `HEAD` 请求按对应的 `GET` 接口校验。
@@ -102,17 +102,10 @@ cargo run -p axum-basic   # http://127.0.0.1:8085/csap/apidoc
 - 过滤只处理 JSON。压缩中间件要装在 `FilterLayer` 外层;handler 自己返回压缩过的内容时无法过滤(记警告日志)。
 - 响应不是合法 JSON 时原样输出。
 
-## crate 名(待定)
+## crate 名与依赖
 
-下面几个名字在 2026-12-13 查询时 crates.io 上都还没人用:
-
-| 方案 | 包含 | 说明 |
-|---|---|---|
-| `csap-apidoc`(当前用的) | `csap-apidoc`、`csap-apidoc-axum`、`csap-apidoc-derive` | 与仓库、Go 模块同名 |
-| `csap-doc` | `csap-doc`、`csap-doc-axum`、`csap-doc-derive` | 更短 |
-| `csapdoc` | `csapdoc`、`csapdoc-axum`、`csapdoc-derive` | 不带连字符 |
-
-定名前各 crate 设了 `publish = false`。
+- crate 名:`csap-apidoc`、`csap-apidoc-axum`、`csap-apidoc-derive`,与仓库、Go 模块同名。发布前各 crate 保持 `publish = false`。
+- YAML 解析:预览版继续用 `serde_yaml`(作者已停止维护),正式版前再决定是否更换。
 
 ## 开发
 

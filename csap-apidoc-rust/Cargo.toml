@@ -12,7 +12,7 @@ version = "1.6.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/csap-ai/csap-apidoc"
-# 预览版:crate 名还没定,先禁止发布
+# 预览版:先禁止发布
 publish = false
 
 [workspace.dependencies]
