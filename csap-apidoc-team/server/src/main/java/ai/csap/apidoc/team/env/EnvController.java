@@ -15,6 +15,7 @@ import ai.csap.apidoc.team.auth.SessionUser;
 import ai.csap.apidoc.team.common.ApiException;
 import ai.csap.apidoc.team.common.UnifiedDiff;
 import ai.csap.apidoc.team.db.Db;
+import ai.csap.apidoc.team.perm.Scope;
 import ai.csap.apidoc.team.rule.RuleReader;
 
 /** 环境列表与环境差异对比。 */
@@ -92,12 +93,17 @@ public class EnvController {
             access.requireViewService(service);
             services = List.of(service);
         }
+        Scope scope = access.scope(u);
+        services = services.stream().filter(scope::canView).toList();
         List<Map<String, Object>> out = new ArrayList<>();
         for (EnvDiff.ServiceDiff sd : envDiff.diff(p[0], p[1], services)) {
             Map<String, Object> sm = new LinkedHashMap<>();
             sm.put("service", sd.service());
             List<Map<String, Object>> items = new ArrayList<>();
             for (EnvDiff.Item it : sd.items()) {
+                if (!scope.canView(sd.service(), it.ruleKey())) {
+                    continue;
+                }
                 Map<String, Object> im = new LinkedHashMap<>();
                 im.put("ruleKey", it.ruleKey());
                 im.put("status", it.status());
@@ -106,7 +112,9 @@ public class EnvController {
                 items.add(im);
             }
             sm.put("items", items);
-            out.add(sm);
+            if (!items.isEmpty()) {
+                out.add(sm);
+            }
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("from", p[0].key());
@@ -120,7 +128,7 @@ public class EnvController {
     public Map<String, Object> diffItem(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
                                         @RequestParam String service, @RequestParam String key) {
         Env[] p = pair(from, to);
-        access.requireViewService(service);
+        access.requireViewApi(service, key);
         RuleReader.Current f = reader.current(p[0], service, key);
         RuleReader.Current t = reader.current(p[1], service, key);
         Map<String, Object> m = new LinkedHashMap<>();

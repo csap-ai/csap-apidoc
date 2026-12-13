@@ -21,6 +21,7 @@ import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.EnvDiff;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.perm.Scope;
 import ai.csap.apidoc.team.rule.RulePublisher;
 import ai.csap.apidoc.team.rule.RuleReader;
 import ai.csap.apidoc.team.service.ServiceService;
@@ -173,7 +174,8 @@ public class ChangeService {
     }
 
     /** 同一环境、同一服务、同一规则的未完成修改单(DRAFT / PENDING / CONFLICT),exclude 为被排除的修改单 id。 */
-    private List<Map<String, Object>> openRows(String envKey, String service, String ruleKey, Long exclude, boolean withAuthor) {
+    private List<Map<String, Object>> openRows(Scope scope, String envKey, String service, String ruleKey, Long exclude,
+                                               boolean withAuthor) {
         List<Object> args = new ArrayList<>(List.of(service, ruleKey, envKey));
         String sql = "SELECT DISTINCT c.id, c.title, c.status, c.author_id, c.updated_at FROM csap_team_change_item i JOIN csap_team_change c"
                 + " ON c.id = i.change_id WHERE i.service = ? AND i.rule_key = ? AND c.env_key = ?"
@@ -183,7 +185,7 @@ public class ChangeService {
             args.add(exclude);
         }
         sql += " ORDER BY c.id";
-        return db.query(sql, (rs, n) -> {
+        List<Map<String, Object>> rows = db.query(sql, (rs, n) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             if (withAuthor) {
                 m.put("id", rs.getLong(1));
@@ -198,14 +200,66 @@ public class ChangeService {
             }
             return m;
         }, args.toArray());
+        if (scope == null) {
+            return rows;
+        }
+        // 别人的修改单里如果有本人看不到的规则,连提示也不给(标题可能提到它)
+        return rows.stream().filter(m -> {
+            Change c = load(((Number) m.get(withAuthor ? "id" : "changeId")).longValue());
+            return visible(scope, c.projectId(), items(c.id()));
+        }).toList();
     }
 
     /** 规则编辑器用:这条规则上有哪些未完成的修改单。 */
-    public List<Map<String, Object>> openChanges(Env env, String service, String ruleKey) {
-        return openRows(env.key(), service, ruleKey, null, true);
+    public List<Map<String, Object>> openChanges(Scope scope, Env env, String service, String ruleKey) {
+        return openRows(scope, env.key(), service, ruleKey, null, true);
     }
 
-    private Map<String, Object> toJson(Change c, boolean full) {
+    // ---- 权限(契约 team-1.6 第 2 节) ----
+
+    /** null = 开放接口令牌,不按用户过滤。 */
+    private Scope scopeOf(Who who) {
+        return who.viaToken() ? null : access.scope(who.user());
+    }
+
+    private static boolean visible(Scope scope, long projectId, List<Item> items) {
+        return items.stream().allMatch(it -> scope.canView(it.service(), it.ruleKey(), projectId));
+    }
+
+    private static boolean allAtLeast(Scope scope, long projectId, List<Item> items, Role min) {
+        return items.stream().allMatch(it -> {
+            Role r = scope.role(it.service(), projectId);
+            return r != null && r.atLeast(min);
+        });
+    }
+
+    /** 写操作:每条规则都要能看、有效角色至少开发;锁定的规则要维护者。 */
+    private void checkItems(Who who, long projectId, List<Item> items) {
+        Scope scope = access.scope(who.user());
+        for (Item it : items) {
+            if (who.viaToken()) {
+                if (scope.locked(it.service(), it.ruleKey()) && !who.user().isAdmin()) {
+                    throw ApiException.forbidden("规则已锁定,只有维护者可以修改: " + it.ruleKey());
+                }
+                continue;
+            }
+            Role r = scope.role(it.service(), projectId);
+            if (r == null || !r.atLeast(Role.DEVELOPER) || !scope.canView(it.service(), it.ruleKey(), projectId)) {
+                throw ApiException.forbidden("没有权限修改 " + it.service() + " 的规则");
+            }
+            if (scope.locked(it.service(), it.ruleKey()) && !r.atLeast(Role.MAINTAINER)) {
+                throw ApiException.forbidden("规则已锁定,只有维护者可以修改: " + it.ruleKey());
+            }
+        }
+    }
+
+    /** 评论用:能看这张修改单,且对涉及的每个服务至少是 min。 */
+    public boolean hasRole(SessionUser u, long changeId, Role min) {
+        Change c = load(changeId);
+        return allAtLeast(access.scope(u), c.projectId(), items(changeId), min);
+    }
+
+    private Map<String, Object> toJson(Scope scope, Change c, boolean full) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", c.id());
         m.put("projectId", c.projectId());
@@ -250,7 +304,7 @@ public class ChangeService {
                 im.put("currentVersion", cur);
                 im.put("conflict", open && cur != null && cur != it.baseVersion());
                 im.put("diff", UnifiedDiff.ofRules(it.before(), it.after(), "before", "after"));
-                im.put("overlaps", openRows(keyOf(c), it.service(), it.ruleKey(), c.id(), false));
+                im.put("overlaps", openRows(scope, keyOf(c), it.service(), it.ruleKey(), c.id(), false));
             }
             out.add(im);
         }
@@ -261,7 +315,7 @@ public class ChangeService {
     public Map<String, Object> get(Who who, long id) {
         Change c = load(id);
         checkView(who, c);
-        return toJson(c, true);
+        return toJson(scopeOf(who), c, true);
     }
 
     private void checkView(Who who, Change c) {
@@ -271,7 +325,7 @@ public class ChangeService {
             }
             return;
         }
-        if (access.roleIn(who.user(), c.projectId()) == null) {
+        if (access.roleIn(who.user(), c.projectId()) == null || !visible(access.scope(who.user()), c.projectId(), items(c.id()))) {
             throw ApiException.notFound("修改单不存在或无权查看");
         }
     }
@@ -300,12 +354,18 @@ public class ChangeService {
         if (status != null && !status.isBlank()) { w.append(" AND status = ?"); args.add(status); }
         if (mine) { w.append(" AND author_id = ?"); args.add(u.id()); }
         if (env != null && !env.isBlank()) { w.append(" AND env_key = ?"); args.add(env); }
+        Scope scope = access.scope(u);
+        HiddenItems hidden = HiddenItems.of(scope);
+        if (hidden != null) {
+            w.append(" AND id NOT IN (SELECT change_id FROM csap_team_change_item WHERE ").append(hidden.sql()).append(')');
+            args.addAll(hidden.args());
+        }
         long total = db.count("SELECT COUNT(*) FROM csap_team_change" + w, args.toArray());
         List<Change> rows = db.page("SELECT " + CHANGE_COLS + " FROM csap_team_change" + w + " ORDER BY id DESC",
                 ChangeService::mapChange, (page - 1) * size, size, args.toArray());
         List<Map<String, Object>> items = new ArrayList<>();
         for (Change c : rows) {
-            items.add(toJson(c, false));
+            items.add(toJson(scope, c, false));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
@@ -323,12 +383,17 @@ public class ChangeService {
             return;
         }
         Role r = access.roleIn(who.user(), projectId);
-        if (r == null || !r.atLeast(Role.DEVELOPER)) {
+        if (r != null && !r.atLeast(Role.DEVELOPER)
+                && !db.query("SELECT service FROM csap_team_project_service WHERE project_id = ?", (rs, i) -> rs.getString(1),
+                        projectId).stream().anyMatch(access.scope(who.user()).overriddenAtLeast(Role.DEVELOPER)::contains)) {
+            r = null;
+        }
+        if (r == null) {
             throw ApiException.forbidden("没有权限在该项目创建修改单");
         }
     }
 
-    private List<Item> prepareItems(Env env, long projectId, List<ItemInput> inputs) {
+    private List<Item> prepareItems(Who who, Env env, long projectId, List<ItemInput> inputs) {
         if (inputs == null || inputs.isEmpty()) {
             throw ApiException.validation("修改单至少包含一条规则");
         }
@@ -337,6 +402,7 @@ public class ChangeService {
         }
         List<Item> out = new ArrayList<>();
         Set<String> seen = new java.util.HashSet<>();
+        Scope scope = scopeOf(who);
         for (ItemInput in : inputs) {
             if (in.service() == null || in.service().isBlank() || in.ruleKey() == null || in.ruleKey().isBlank()
                     || in.ruleKey().length() > 512) {
@@ -346,7 +412,8 @@ public class ChangeService {
                 throw ApiException.validation("同一张修改单里规则重复: " + in.service() + " / " + in.ruleKey());
             }
             ServiceService.Row s = services.get(in.service());
-            if (s == null || s.projectId() == null || s.projectId() != projectId) {
+            // 不可见的服务和"不在项目里"给同样的提示
+            if (s == null || s.projectId() == null || s.projectId() != projectId || (scope != null && !scope.canView(in.service()))) {
                 throw ApiException.validation("服务 " + in.service() + " 不属于该项目");
             }
             if (in.afterRules() != null && !Json.isValid(in.afterRules())) {
@@ -359,6 +426,7 @@ public class ChangeService {
             }
             out.add(new Item(0, 0, in.service(), in.ruleKey(), base, cur == null ? null : cur.rules(), in.afterRules(), null, null));
         }
+        checkItems(who, projectId, out);
         return out;
     }
 
@@ -383,7 +451,7 @@ public class ChangeService {
         env.requireWritable();
         env.db();
         String t = title(title);
-        List<Item> items = prepareItems(env, projectId, inputs);
+        List<Item> items = prepareItems(who, env, projectId, inputs);
         return createChange(who, projectId, env, null, t, reason, items, kind, t);
     }
 
@@ -398,7 +466,7 @@ public class ChangeService {
             audit.log("change.create").project(projectId).env(env.key()).change(cid).reason(auditReason).save();
             return cid;
         });
-        return toJson(load(id), true);
+        return toJson(scopeOf(who), load(id), true);
     }
 
     /**
@@ -421,15 +489,29 @@ public class ChangeService {
         if (selected != null) {
             only = new java.util.HashSet<>();
             for (String[] pair : selected) {
-                if (pair[0] == null || pair[1] == null || !projectServices.contains(pair[0])) {
+                if (pair[0] == null || pair[1] == null || !projectServices.contains(pair[0])
+                        || (!who.viaToken() && !access.scope(who.user()).canView(pair[0]))) {
                     throw ApiException.validation("服务 " + pair[0] + " 不属于该项目");
                 }
                 only.add(pair[0] + "\u0000" + pair[1]);
             }
         }
+        Scope scope = scopeOf(who);
+        if (scope != null) {
+            // 只推能改的服务;明确选了不能改的,下面 checkItems 会拒绝
+            java.util.Set<String> chosen = new java.util.HashSet<>();
+            if (selected != null) {
+                selected.forEach(pair -> chosen.add(pair[0]));
+            }
+            projectServices = projectServices.stream()
+                    .filter(s -> scope.canView(s) && (scope.atLeast(s, Role.DEVELOPER) || chosen.contains(s))).toList();
+        }
         List<Item> items = new ArrayList<>();
         for (EnvDiff.ServiceDiff sd : envDiff.diff(from, to, projectServices)) {
             for (EnvDiff.Item d : sd.items()) {
+                if (scope != null && !scope.canView(sd.service(), d.ruleKey())) {
+                    continue;
+                }
                 if (only != null && !only.contains(sd.service() + "\u0000" + d.ruleKey())) {
                     continue;
                 }
@@ -447,6 +529,7 @@ public class ChangeService {
         if (items.size() > 500) {
             throw ApiException.validation("一张修改单最多 500 条规则,请分批推广");
         }
+        checkItems(who, projectId, items);
         String t = title == null || title.isBlank() ? "推广 " + from.key() + " → " + to.key() : title(title);
         Map<String, Object> created = createChange(who, projectId, to, from.key(), t, reason, items, "PROMOTE",
                 t + "(promote " + from.key() + "→" + to.key() + ")");
@@ -464,7 +547,10 @@ public class ChangeService {
         env.requireWritable();
         String t = title != null ? title(title) : c.title();
         String r = reason != null ? reason : c.reason();
-        List<Item> items = inputs == null ? null : prepareItems(env, c.projectId(), inputs);
+        List<Item> items = inputs == null ? null : prepareItems(who, env, c.projectId(), inputs);
+        if (items == null) {
+            checkItems(who, c.projectId(), items(id));
+        }
         db.inTx(() -> {
             db.update("UPDATE csap_team_change SET title = ?, reason = ?, updated_at = ? WHERE id = ? AND status = 'DRAFT'", t, r,
                     System.currentTimeMillis(), id);
@@ -474,7 +560,7 @@ public class ChangeService {
             }
             audit.log("change.update").project(c.projectId()).env(c.envKey()).change(id).reason(t).save();
         });
-        return toJson(load(id), true);
+        return toJson(scopeOf(who), load(id), true);
     }
 
     private void authorOnly(Who who, Change c) {
@@ -549,6 +635,7 @@ public class ChangeService {
         Project p = project(c.projectId());
         boolean approval = needsApproval(p, env);
         List<Item> items = items(id);
+        checkItems(who, c.projectId(), items);
         Pending pending = new Pending();
         List<RulePublisher.Conflict> pre = publisher.check(env, pubs(items));
         publisher.ensureMeta(env, items.stream().map(Item::service).toList());
@@ -575,7 +662,7 @@ public class ChangeService {
                 }
             }
         });
-        return finish(c, pending);
+        return finish(who, c, pending);
     }
 
     public Map<String, Object> approve(Who who, long id, String note) {
@@ -602,7 +689,7 @@ public class ChangeService {
                     tag(p, env) + who.user().displayName() + " 通过了修改单「" + c.title() + "」"));
             pending.events.add(publishedEvent(c, p, env, items.size()));
         });
-        return finish(c, pending);
+        return finish(who, c, pending);
     }
 
     public Map<String, Object> reject(Who who, long id, String note) {
@@ -623,14 +710,15 @@ public class ChangeService {
             pending.events.add(event("change.rejected", c, p, env, who.user().displayName(), items(id).size(),
                     tag(p, env) + who.user().displayName() + " 驳回了修改单「" + c.title() + "」:" + note));
         });
-        return finish(c, pending);
+        return finish(who, c, pending);
     }
 
     public Map<String, Object> withdraw(Who who, long id) {
         Change c = load(id);
         checkWriteScope(who, c);
-        Role r = who.viaToken() ? null : access.roleIn(who.user(), c.projectId());
-        boolean allowed = who.user().id() == c.authorId() || (r != null && r.atLeast(Role.MAINTAINER));
+        checkView(who, c);
+        boolean allowed = who.user().id() == c.authorId()
+                || (!who.viaToken() && allAtLeast(access.scope(who.user()), c.projectId(), items(id), Role.MAINTAINER));
         if (!allowed) {
             throw ApiException.forbidden("只有作者或维护者可以撤回");
         }
@@ -639,7 +727,7 @@ public class ChangeService {
             transition(c, c.status(), "WITHDRAWN");
             audit.log("change.withdraw").project(c.projectId()).env(keyOf(c)).change(id).reason(c.title()).save();
         });
-        return toJson(load(id), true);
+        return toJson(scopeOf(who), load(id), true);
     }
 
     public Map<String, Object> rebase(Who who, long id, List<ItemInput> edits) {
@@ -649,6 +737,7 @@ public class ChangeService {
         Env env = envOf(c);
         env.requireWritable();
         env.db();
+        checkItems(who, c.projectId(), items(id));
         Map<String, ItemInput> byKey = new HashMap<>();
         if (edits != null) {
             for (ItemInput e : edits) {
@@ -673,7 +762,7 @@ public class ChangeService {
             transition(c, "CONFLICT", "DRAFT");
             audit.log("change.rebase").project(c.projectId()).env(env.key()).change(id).reason(c.title()).save();
         });
-        return toJson(load(id), true);
+        return toJson(scopeOf(who), load(id), true);
     }
 
     /** 审批权限:管理员(可审批自己的);维护者不能审批自己提交的。 */
@@ -684,8 +773,8 @@ public class ChangeService {
         if (who.user().isAdmin()) {
             return;
         }
-        Role r = access.roleIn(who.user(), c.projectId());
-        if (r == null || !r.atLeast(Role.MAINTAINER)) {
+        checkView(who, c);
+        if (!allAtLeast(access.scope(who.user()), c.projectId(), items(c.id()), Role.MAINTAINER)) {
             throw ApiException.forbidden("只有维护者或管理员可以审批");
         }
         if (c.authorId() == who.user().id()) {
@@ -751,7 +840,7 @@ public class ChangeService {
     }
 
     /** 事务提交后:触发 webhook,冲突时抛 409。 */
-    private Map<String, Object> finish(Change c, Pending pending) {
+    private Map<String, Object> finish(Who who, Change c, Pending pending) {
         pending.events.forEach(webhooks::fire);
         if (!pending.conflicts.isEmpty()) {
             List<Map<String, Object>> list = new ArrayList<>();
@@ -769,7 +858,7 @@ public class ChangeService {
             extra.put("items", list);
             throw new ApiException(HttpStatus.CONFLICT, "CONFLICT", "规则已被他人修改,请先同步最新内容(rebase)", extra);
         }
-        return toJson(load(c.id()), true);
+        return toJson(scopeOf(who), load(c.id()), true);
     }
 
     private static String limit(String s, int max) {

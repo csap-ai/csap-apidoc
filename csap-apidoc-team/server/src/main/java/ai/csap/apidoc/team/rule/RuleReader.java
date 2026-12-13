@@ -92,13 +92,21 @@ public class RuleReader {
     }
 
     /** 历史,最新在前;key 为空表示该服务全部规则。 */
-    public List<Map<String, Object>> history(Env env, String service, String key, int limit) {
+    public List<Map<String, Object>> history(Env env, String service, String key, int limit, java.util.Set<String> excluded) {
         Db db = env.db();
         boolean all = key == null || key.isEmpty();
         String sql = "SELECT id, service, rule_key, before_rules, after_rules, version, updated_by, updated_at FROM "
-                + env.historyTable() + " WHERE service = ?" + (all ? "" : " AND rule_key = ?") + " ORDER BY id DESC";
-        List<HistoryRow> rows = all ? db.page(sql, RuleReader::mapHistory, 0, limit, service)
-                : db.page(sql, RuleReader::mapHistory, 0, limit, service, key);
+                + env.historyTable() + " WHERE service = ?" + (all ? "" : " AND rule_key = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(service);
+        if (!all) {
+            params.add(key);
+        }
+        if (!excluded.isEmpty()) {
+            sql += " AND rule_key NOT IN (" + String.join(", ", java.util.Collections.nCopies(excluded.size(), "?")) + ")";
+            params.addAll(excluded);
+        }
+        List<HistoryRow> rows = db.page(sql + " ORDER BY id DESC", RuleReader::mapHistory, 0, limit, params.toArray());
         Map<Long, Long> changeIds = changeIdsOf(env, rows);
         List<Map<String, Object>> out = new ArrayList<>();
         for (HistoryRow r : rows) {

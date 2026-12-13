@@ -83,7 +83,8 @@ public class SchemaInitializer implements SmartInitializingSingleton {
             upgradeTo2(create);
             version = "2";
         }
-        if ("2".equals(version)) {
+        // 版本已是 3 但缺表:1.6 开发期间先建的库,补执行 upgrade/3(可重复执行)
+        if ("2".equals(version) || (!fresh && SCHEMA_VERSION.equals(version) && !version3TablesPresent())) {
             upgradeTo3(create);
         }
         if (settings.get(AuditChain.HEAD) == null) {
@@ -118,10 +119,16 @@ public class SchemaInitializer implements SmartInitializingSingleton {
 
     // ---- 2 -> 3 ----
 
+    private static final List<String> VERSION3_TABLES = List.of("csap_team_doc_snapshot", "csap_team_diff_ignore",
+            "csap_team_service_role", "csap_team_api_acl", "csap_team_oidc_identity", "csap_team_oidc_grant");
+
+    private boolean version3TablesPresent() {
+        return VERSION3_TABLES.stream().allMatch(db::tableExists);
+    }
+
     private void upgradeTo3(boolean create) {
         log.info("团队版数据库升级:schema 版本 2 → 3");
-        boolean tablesPresent = db.tableExists("csap_team_doc_snapshot") && db.tableExists("csap_team_diff_ignore");
-        if (!tablesPresent) {
+        if (!version3TablesPresent()) {
             String d = db.dialect().name().toLowerCase();
             if (!create) {
                 throw new IllegalStateException("团队版数据库需要升级到 schema 版本 3。请手工执行 META-INF/csap-team/schema/upgrade/3/" + d

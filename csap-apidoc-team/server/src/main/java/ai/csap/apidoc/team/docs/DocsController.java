@@ -15,11 +15,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import ai.csap.apidoc.team.auth.Access;
-import ai.csap.apidoc.team.auth.Role;
-import ai.csap.apidoc.team.auth.SessionUser;
 import ai.csap.apidoc.team.common.ApiException;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.perm.DocFilter;
+import ai.csap.apidoc.team.perm.Permissions;
+import ai.csap.apidoc.team.perm.Scope;
 import ai.csap.apidoc.team.service.ServiceService;
 
 @RestController
@@ -31,7 +32,11 @@ public class DocsController {
     private final Access access;
     private final Environments environments;
 
-    public DocsController(DocsService docs, ServiceService services, Access access, Environments environments) {
+    private final Permissions permissions;
+
+    public DocsController(DocsService docs, ServiceService services, Access access, Environments environments,
+                          Permissions permissions) {
+        this.permissions = permissions;
         this.docs = docs;
         this.services = services;
         this.access = access;
@@ -43,22 +48,21 @@ public class DocsController {
                                             @RequestParam(required = false) Long projectId,
                                             @RequestParam(required = false) String env) {
         Env e = environments.require(env);
-        SessionUser u = access.user();
-        Set<Long> visible = access.projectsWith(u, Role.VIEWER);
+        Scope scope = access.scope();
         Set<String> names = new HashSet<>();
         for (ServiceService.Row r : services.all()) {
-            boolean seen = visible == null || (r.projectId() != null && visible.contains(r.projectId()));
+            boolean seen = scope.admin() || scope.canView(r.service());
             if (seen && (projectId == null || projectId.equals(r.projectId()))) {
                 names.add(r.service());
             }
         }
-        return docs.search(e.key(), q, names).stream().map(DocsService.Hit::toMap).toList();
+        return docs.search(e.key(), q, names, entry -> visible(scope, entry)).stream().map(DocsService.Hit::toMap).toList();
     }
 
     /** 缓存的 /csap/apidoc 原样 JSON,外加 X-CSAP-Team-Fetched-At、X-CSAP-Team-Stale。 */
     @GetMapping("/{service}")
     public ResponseEntity<String> get(@PathVariable String service, @RequestParam(required = false) String env) {
-        access.requireViewService(service);
+        Scope scope = access.requireViewService(service);
         Env e = environments.require(env);
         ServiceService.EnvRow row = services.envRow(service, e.key());
         if (row == null) {
@@ -76,6 +80,11 @@ public class DocsController {
                 .header("X-CSAP-Team-Fetched-At", String.valueOf(c.fetchedAt()))
                 .header("X-CSAP-Team-Stale", String.valueOf(c.stale()))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(c.json());
+                .body(DocFilter.doc(c.json(), scope, service, permissions.acls(service)));
+    }
+
+    private static boolean visible(Scope scope, DocsService.Entry entry) {
+        return scope.canView(entry.service(), entry.key()) && scope.hiddenApis(entry.service()).stream()
+                .noneMatch(a -> DocFilter.sameEndpoint(a, Set.of(entry.method()), Set.of(DocFilter.normalize(entry.path()))));
     }
 }

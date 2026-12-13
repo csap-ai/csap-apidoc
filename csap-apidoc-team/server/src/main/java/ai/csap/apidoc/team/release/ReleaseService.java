@@ -20,6 +20,8 @@ import ai.csap.apidoc.team.config.TeamProperties;
 import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.perm.ApiAcl;
+import ai.csap.apidoc.team.perm.Permissions;
 import ai.csap.apidoc.team.webhook.WebhookEvent;
 import ai.csap.apidoc.team.webhook.WebhookService;
 
@@ -40,7 +42,11 @@ public class ReleaseService {
     private final WebhookService webhooks;
     private final Environments environments;
 
-    public ReleaseService(Db db, TeamProperties props, AuditService audit, WebhookService webhooks, Environments environments) {
+    private final Permissions permissions;
+
+    public ReleaseService(Db db, TeamProperties props, AuditService audit, WebhookService webhooks, Environments environments,
+                          Permissions permissions) {
+        this.permissions = permissions;
         this.db = db;
         this.props = props;
         this.audit = audit;
@@ -122,7 +128,10 @@ public class ReleaseService {
         release.put("previousDocVersion", prev.docVersion());
         release.put("frameworkVersion", owner.frameworkVersion());
         release.put("summary", summary(breaking, warning, info, ignored));
-        List<ApiDiff.Change> top = changes.stream().filter(c -> !c.ignored() && ApiDiff.BREAKING.equals(c.level())).toList();
+        // 敏感接口的差异只计数,不发到群里
+        List<ApiAcl> sensitive = permissions.acls(service).stream().filter(a -> a.minRole() != null).toList();
+        List<ApiDiff.Change> top = changes.stream().filter(c -> !c.ignored() && ApiDiff.BREAKING.equals(c.level()))
+                .filter(c -> !HiddenEndpoints.hidden(sensitive, c.endpoint())).toList();
         release.put("changes", top.stream().limit(WEBHOOK_CHANGES).map(c -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("kind", c.kind());
@@ -139,8 +148,8 @@ public class ReleaseService {
                 .append("服务 ").append(service).append(" 有 ").append(breaking).append(" 处破坏性变更");
         top.stream().limit(TEXT_LINES).forEach(c -> text.append("\n- ")
                 .append(cut((c.endpoint() == null ? "" : c.endpoint() + " ") + c.message(), 200)));
-        if (top.size() > TEXT_LINES) {
-            text.append("\n- …另有 ").append(top.size() - TEXT_LINES).append(" 处");
+        if (breaking > Math.min(top.size(), TEXT_LINES)) {
+            text.append("\n- …另有 ").append(breaking - Math.min(top.size(), TEXT_LINES)).append(" 处");
         }
         webhooks.fire(new WebhookEvent("docs.breaking", now, owner.projectId(), owner.projectName(), null, null, null,
                 List.of(WebhookEvent.item(service, null)), text.toString(), env, envName, null, null, release));
@@ -202,7 +211,8 @@ public class ReleaseService {
     // ---- 查询 ----
 
     /** 时间线的查询条件;visibleProjects 为 null 表示不限制(管理员)。 */
-    public record Filter(Long projectId, String env, String service, String level, Long from, Long to, Set<Long> visibleProjects) {
+    public record Filter(Long projectId, String env, String service, String level, Long from, Long to, Set<Long> visibleProjects,
+                         Set<String> deniedServices, Map<String, List<ApiAcl>> hiddenApis) {
     }
 
     private static final String SELECT = "SELECT s.id, s.env_key, s.service, s.created_at, s.doc_version, s.framework_version,"
@@ -252,10 +262,51 @@ public class ReleaseService {
                     .append(')');
             args.addAll(f.visibleProjects());
         }
-        out.put("items", db.page(SELECT + FROM + w + " ORDER BY s.created_at DESC, s.id DESC", (rs, i) -> item(rs),
-                (page - 1) * size, size, args.toArray()));
+        if (!f.deniedServices().isEmpty()) {
+            w.append(" AND s.service NOT IN (").append(marks(f.deniedServices().size())).append(')');
+            args.addAll(f.deniedServices());
+        }
+        // 有看不到接口的服务:按可见差异重算级别计数,不剩差异(或不满足级别筛选)的记录整条去掉
+        Map<Long, Map<String, Object>> recounted = new LinkedHashMap<>();
+        List<Long> drop = new ArrayList<>();
+        f.hiddenApis().forEach((service, hidden) -> recount(service, hidden, f.level(), recounted, drop));
+        if (!drop.isEmpty()) {
+            w.append(" AND s.id NOT IN (").append(marks(drop.size())).append(')');
+            args.addAll(drop);
+        }
+        List<Map<String, Object>> items = db.page(SELECT + FROM + w + " ORDER BY s.created_at DESC, s.id DESC", (rs, i) -> item(rs),
+                (page - 1) * size, size, args.toArray());
+        items.forEach(m -> {
+            Map<String, Object> s = recounted.get((Long) m.get("id"));
+            if (s != null) {
+                m.put("summary", s);
+            }
+        });
+        out.put("items", items);
         out.put("total", db.count("SELECT COUNT(*)" + FROM + w, args.toArray()));
         return out;
+    }
+
+    private static String marks(int n) {
+        return String.join(", ", java.util.Collections.nCopies(n, "?"));
+    }
+
+    private void recount(String service, List<ApiAcl> hidden, String level, Map<Long, Map<String, Object>> recounted,
+                         List<Long> drop) {
+        db.jdbc().query("SELECT id, changes_json FROM csap_team_doc_snapshot WHERE service = ? AND change_count > 0", rs -> {
+            long id = rs.getLong(1);
+            List<Map<String, Object>> visible = HiddenEndpoints.filter(parseChanges(rs.getString(2)), hidden);
+            Map<String, Object> s = HiddenEndpoints.summary(visible);
+            int breaking = (Integer) s.get(ApiDiff.BREAKING);
+            boolean match = !visible.isEmpty()
+                    && (!ApiDiff.BREAKING.equals(level) || breaking > 0)
+                    && (!ApiDiff.WARNING.equals(level) || breaking + (Integer) s.get(ApiDiff.WARNING) > 0);
+            if (match) {
+                recounted.put(id, s);
+            } else {
+                drop.add(id);
+            }
+        }, service);
     }
 
     /** 一条发布记录(不含 changes);基线快照和没有差异的快照不算,返回 null。 */
@@ -263,9 +314,18 @@ public class ReleaseService {
         return db.one(SELECT + FROM + " WHERE s.id = ? AND s.change_count > 0", (rs, i) -> item(rs), id);
     }
 
-    public Object changes(long id) {
-        String json = db.one("SELECT changes_json FROM csap_team_doc_snapshot WHERE id = ?", (rs, i) -> rs.getString(1), id);
-        return json == null ? List.of() : Json.read(json);
+    public List<Map<String, Object>> changes(long id) {
+        return parseChanges(db.one("SELECT changes_json FROM csap_team_doc_snapshot WHERE id = ?", (rs, i) -> rs.getString(1), id));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> parseChanges(String json) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        com.fasterxml.jackson.databind.JsonNode n = json == null ? null : Json.read(json);
+        if (n != null) {
+            n.forEach(c -> out.add(Json.MAPPER.convertValue(c, LinkedHashMap.class)));
+        }
+        return out;
     }
 
     /** 记录的快照文件内容;old = 上一份。已清理时返回 null。 */
