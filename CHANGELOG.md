@@ -22,6 +22,22 @@ are listed here.
   [user guide](csap-apidoc-team/docs/user-guide.md). New setting
   `csap.team.releases.keep-per-service` (default 200).
 
+- **Team edition: fine-grained permissions.** A project member's role can be overridden per
+  service (viewer, developer, maintainer or invisible). Single endpoints can be marked
+  sensitive (visible to developers and above, or maintainers only), and their rules can be
+  locked so that only maintainers may change them. Every read and write API, doc search,
+  release records, exports, the MCP audit view and webhook text honour these settings;
+  permission changes are audited. There is no field-level control, and the settings do not
+  protect a service's own `/csap/apidoc`. Managed under "Admin → Permissions", see the
+  [admin guide](csap-apidoc-team/docs/admin-guide.md).
+
+- **Team edition: single sign-on with OpenID Connect.** Authorization code flow with PKCE,
+  several providers, accounts created on first login, group-to-project-role mapping, and an
+  option to turn off local passwords while keeping emergency administrators. Sessions and the
+  audit log record the login method. LDAP is not supported. New settings under
+  `csap.team.auth.*`, see the [SSO guide](csap-apidoc-team/docs/sso.md). Tested against a
+  built-in mock provider, not yet against a real Keycloak.
+
 - **DevTools dark mode.** DevTools follows the system theme by default and can be switched to
   light, dark or "follow system" from the header (also on the login page). The choice is stored
   in the browser under the same key as the docs page (`csap-apidoc:theme`), so `/csap-api.html`
@@ -29,7 +45,7 @@ are listed here.
 
 ### Changed
 
-- **Team edition: database schema version 3** (two new tables, no change to existing ones).
+- **Team edition: database schema version 3** (six new tables, no change to existing ones).
   It is applied at startup. With `csap.team.database.create-tables=false`, run
   `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
   have not been verified against a real database.
