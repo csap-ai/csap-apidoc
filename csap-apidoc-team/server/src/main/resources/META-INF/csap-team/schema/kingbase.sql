@@ -235,3 +235,70 @@ CREATE TABLE csap_team_diff_ignore (
     updated_by VARCHAR(128),
     updated_at BIGINT NOT NULL
 );
+
+CREATE TABLE csap_team_metric_minute (
+    env_key VARCHAR(32) NOT NULL,
+    service VARCHAR(128) NOT NULL,
+    instance_key VARCHAR(192) NOT NULL,
+    minute_at BIGINT NOT NULL,
+    endpoint_hash VARCHAR(64) NOT NULL,
+    method VARCHAR(16) NOT NULL,
+    path VARCHAR(256) NOT NULL,
+    req_count BIGINT NOT NULL,
+    s4xx BIGINT NOT NULL,
+    s5xx BIGINT NOT NULL,
+    sum_us BIGINT NOT NULL,
+    max_us BIGINT NOT NULL,
+    hist TEXT,
+    PRIMARY KEY (env_key, service, instance_key, minute_at, endpoint_hash)
+);
+
+CREATE INDEX csap_team_metric_minute_svc ON csap_team_metric_minute (service, minute_at);
+CREATE INDEX csap_team_metric_minute_at ON csap_team_metric_minute (minute_at);
+
+CREATE TABLE csap_team_metric_hour (
+    env_key VARCHAR(32) NOT NULL,
+    service VARCHAR(128) NOT NULL,
+    hour_at BIGINT NOT NULL,
+    endpoint_hash VARCHAR(64) NOT NULL,
+    method VARCHAR(16) NOT NULL,
+    path VARCHAR(256) NOT NULL,
+    req_count BIGINT NOT NULL,
+    s4xx BIGINT NOT NULL,
+    s5xx BIGINT NOT NULL,
+    sum_us BIGINT NOT NULL,
+    max_us BIGINT NOT NULL,
+    hist TEXT,
+    PRIMARY KEY (env_key, service, hour_at, endpoint_hash)
+);
+
+CREATE INDEX csap_team_metric_hour_svc ON csap_team_metric_hour (service, hour_at);
+CREATE INDEX csap_team_metric_hour_at ON csap_team_metric_hour (hour_at);
+
+CREATE TABLE csap_team_metric_rule (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(128) NOT NULL,
+    project_id BIGINT,
+    service VARCHAR(128),
+    env_key VARCHAR(32),
+    metric VARCHAR(16) NOT NULL,
+    threshold_value DOUBLE PRECISION NOT NULL,
+    window_minutes INT NOT NULL,
+    min_requests INT NOT NULL,
+    enabled SMALLINT NOT NULL,
+    created_by VARCHAR(128),
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL
+);
+
+CREATE TABLE csap_team_metric_alert (
+    rule_id BIGINT NOT NULL,
+    env_key VARCHAR(32) NOT NULL,
+    service VARCHAR(128) NOT NULL,
+    endpoint_hash VARCHAR(64) NOT NULL,
+    method VARCHAR(16) NOT NULL,
+    path VARCHAR(256) NOT NULL,
+    value_now DOUBLE PRECISION NOT NULL,
+    since_at BIGINT NOT NULL,
+    PRIMARY KEY (rule_id, env_key, service, endpoint_hash)
+);

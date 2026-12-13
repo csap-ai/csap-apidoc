@@ -25,6 +25,7 @@ import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.docs.DocsService;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.metrics.MetricsService;
 import ai.csap.apidoc.team.release.ReleaseService;
 
 @RestController
@@ -38,9 +39,11 @@ public class ServiceController {
     private final AuditService audit;
     private final Environments environments;
     private final ReleaseService releases;
+    private final MetricsService metrics;
 
     public ServiceController(ServiceService services, DocsService docs, Db db, Access access, AuditService audit,
-                             Environments environments, ReleaseService releases) {
+                             Environments environments, ReleaseService releases,
+                             MetricsService metrics) {
         this.services = services;
         this.docs = docs;
         this.db = db;
@@ -48,6 +51,7 @@ public class ServiceController {
         this.audit = audit;
         this.environments = environments;
         this.releases = releases;
+        this.metrics = metrics;
     }
 
     private Map<String, Object> envMap(ServiceService.EnvRow e, long now) {
@@ -211,11 +215,13 @@ public class ServiceController {
             services.deleteEnv(service, e.key());
             docs.forget(e.key(), service);
             releases.deleteEnv(e.key(), service);
+            metrics.deleteEnv(e.key(), service);
             audit.log("service.delete").project(r.projectId()).env(e.key()).service(service).save();
         } else {
             services.delete(service);
             docs.forgetAll(service);
             releases.deleteService(service);
+            metrics.deleteService(service);
             audit.log("service.delete").project(r.projectId()).service(service).save();
         }
         return new LinkedHashMap<>();

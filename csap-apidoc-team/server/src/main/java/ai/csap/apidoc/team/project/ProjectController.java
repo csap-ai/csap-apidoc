@@ -144,6 +144,8 @@ public class ProjectController {
         }
         db.inTx(() -> {
             db.update("DELETE FROM csap_team_member WHERE project_id = ?", id);
+            db.update("DELETE FROM csap_team_metric_alert WHERE rule_id IN (SELECT id FROM csap_team_metric_rule WHERE project_id = ?)", id);
+            db.update("DELETE FROM csap_team_metric_rule WHERE project_id = ?", id);
             db.update("DELETE FROM csap_team_project WHERE id = ?", id);
         });
         audit.log("project.delete").project(id).reason((String) p.get("name")).save();

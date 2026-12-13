@@ -120,7 +120,9 @@ public class SchemaInitializer implements SmartInitializingSingleton {
 
     private void upgradeTo3(boolean create) {
         log.info("团队版数据库升级:schema 版本 2 → 3");
-        boolean tablesPresent = db.tableExists("csap_team_doc_snapshot") && db.tableExists("csap_team_diff_ignore");
+        boolean tablesPresent = db.tableExists("csap_team_doc_snapshot") && db.tableExists("csap_team_diff_ignore")
+                && db.tableExists("csap_team_metric_minute") && db.tableExists("csap_team_metric_hour")
+                && db.tableExists("csap_team_metric_rule") && db.tableExists("csap_team_metric_alert");
         if (!tablesPresent) {
             String d = db.dialect().name().toLowerCase();
             if (!create) {

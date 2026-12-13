@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import ai.csap.apidoc.team.metrics.Hist;
 import ai.csap.apidoc.team.audit.AuditController;
 import ai.csap.apidoc.team.auth.ClientIp;
 import ai.csap.apidoc.team.auth.LoginGuard;
@@ -247,6 +248,25 @@ class UnitTests {
         assertTrue(full.stream().anyMatch(e -> e.path().equals("/api/v2/users/")));
     }
 
+    // ---- 监控直方图(协议 team-integration.md 3.2,Java、Go 客户端同一组黄金值)----
+
+    @Test
+    void metricHistogramBucketsMatchTheProtocol() {
+        long[] values = {0, 63, 64, 127, 128, 129, 1000, 1_000_000, 4_294_967_295L, Long.MAX_VALUE, -1};
+        int[] expected = {0, 63, 64, 127, 128, 128, 317, 954, 1727, 1727, 0};
+        for (int i = 0; i < values.length; i++) {
+            assertEquals(expected[i], Hist.index(values[i]), "v=" + values[i]);
+        }
+        for (long v = 1; v < 1L << 31; v = v * 17 / 16 + 1) {
+            assertEquals(v, Hist.value(Hist.index(v)), v * 0.0079 + 0.5, "v=" + v);
+        }
+        long[] counts = new long[Hist.BUCKETS];
+        Hist.addEncoded(counts, "10:94,20:6");
+        assertEquals(10, Hist.percentile(counts, 0.50));
+        assertEquals(20, Hist.percentile(counts, 0.95));
+        assertEquals("10:94,20:6", Hist.encode(counts));
+    }
+
     // ---- 建表脚本 ----
 
     private static final Pattern TABLE = Pattern.compile("CREATE TABLE (csap_team_\\w+)");
@@ -256,7 +276,8 @@ class UnitTests {
         List<String> expected = List.of("csap_team_setting", "csap_team_user", "csap_team_project", "csap_team_project_service",
                 "csap_team_service_instance", "csap_team_member", "csap_team_token", "csap_team_change", "csap_team_change_item",
                 "csap_team_audit", "csap_team_webhook", "csap_team_webhook_delivery", "csap_team_cursor", "csap_team_service_env",
-                "csap_team_env_instance", "csap_team_comment", "csap_team_doc_snapshot", "csap_team_diff_ignore");
+                "csap_team_env_instance", "csap_team_comment", "csap_team_doc_snapshot", "csap_team_diff_ignore",
+                "csap_team_metric_minute", "csap_team_metric_hour", "csap_team_metric_rule", "csap_team_metric_alert");
         String template = Files.readString(Paths.get("schema-template.sql"), StandardCharsets.UTF_8);
         Map<String, String[]> dialects = Map.of(
                 "mysql", new String[] {"LONGTEXT", "id BIGINT AUTO_INCREMENT PRIMARY KEY", " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"},
