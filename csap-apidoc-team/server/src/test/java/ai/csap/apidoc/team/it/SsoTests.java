@@ -11,6 +11,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -131,6 +133,21 @@ public abstract class SsoTests extends AbstractIT {
         String cookie = start.header("Set-Cookie");
         assertTrue(cookie.startsWith("CSAP_TEAM_OIDC=") && cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax"), cookie);
         assertEquals(404, anon.get("/api/v1/auth/oidc/nope/start").status());
+    }
+
+    @Test
+    void pendingLoginIsKeptInTheDatabaseAndConsumedByTheCallback(@Autowired javax.sql.DataSource dataSource) {
+        admin();
+        JdbcTemplate j = new JdbcTemplate(dataSource);
+        j.update("DELETE FROM csap_team_oidc_state");
+        String name = unique("db");
+        Api browser = new Api(port);
+        Api.Resp start = browser.get("/api/v1/auth/oidc/main/start");
+        assertEquals(1, j.queryForObject("SELECT COUNT(*) FROM csap_team_oidc_state", Integer.class));
+        String callback = IDP.authorize(start.header("Location"), claims("sub-" + name, name));
+        assertEquals(PUBLIC_URL + "/", browser.get(callback).header("Location"));
+        assertEquals(0, j.queryForObject("SELECT COUNT(*) FROM csap_team_oidc_state", Integer.class));
+        assertEquals(PUBLIC_URL + "/login?ssoError=state", browser.get(callback).header("Location"), "不能重放");
     }
 
     @Test

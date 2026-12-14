@@ -55,6 +55,13 @@ class H2UpgradeIT extends UpgradeTests {
         try (var ctx = new SpringApplicationBuilder(TeamApplication.class).web(WebApplicationType.NONE).run(args)) {
             assertEquals("3", j.queryForObject("SELECT setting_value FROM csap_team_setting WHERE name = 'schema.version'", String.class));
             assertEquals(0, j.queryForObject("SELECT COUNT(*) FROM csap_team_doc_snapshot", Integer.class));
+            assertEquals(0, j.queryForObject("SELECT COUNT(*) FROM csap_team_oidc_state", Integer.class));
+        }
+
+        // 版本已是 3 但缺 SSO 状态表(1.6 开发期间建的库):启动时补建
+        j.execute("DROP TABLE csap_team_oidc_state");
+        try (var ctx = new SpringApplicationBuilder(TeamApplication.class).web(WebApplicationType.NONE).run(args)) {
+            assertEquals(0, j.queryForObject("SELECT COUNT(*) FROM csap_team_oidc_state", Integer.class));
         }
     }
 

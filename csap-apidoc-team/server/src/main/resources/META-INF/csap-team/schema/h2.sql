@@ -340,3 +340,15 @@ CREATE TABLE csap_team_oidc_grant (
     role VARCHAR(16) NOT NULL,
     PRIMARY KEY (user_id, provider, project_id)
 );
+
+CREATE TABLE csap_team_oidc_state (
+    state_hash VARCHAR(64) NOT NULL PRIMARY KEY,
+    provider VARCHAR(32) NOT NULL,
+    browser_hash VARCHAR(64) NOT NULL,
+    nonce VARCHAR(64) NOT NULL,
+    verifier_enc VARCHAR(255) NOT NULL,
+    return_to CLOB,
+    expires_at BIGINT NOT NULL
+);
+
+CREATE INDEX csap_team_oidc_state_exp ON csap_team_oidc_state (expires_at);

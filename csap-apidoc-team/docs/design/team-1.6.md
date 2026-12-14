@@ -267,9 +267,11 @@ csap:
 
 ### 3.2 流程与校验
 
-1. `GET /auth/oidc/{id}/start?returnTo=/path`:生成 `state`、`nonce`、`code_verifier`(内存保存 10 分钟,单实例),写 `CSAP_TEAM_OIDC` Cookie(HttpOnly、SameSite=Lax)绑定浏览器,302 到授权端点。`returnTo` 只接受站内路径。
-2. 回调:校验 `state` 与 Cookie,一次性使用;用 code + `code_verifier` 换令牌;校验 ID Token 的签名(JWKS,只接受 RS256/384/512、ES256/384/512)、`iss`、`aud`(多个时还要 `azp`)、`exp`、`nonce`。ID Token 里没有用户名或组时再读 userinfo(`sub` 必须一致)。
+1. `GET /auth/oidc/{id}/start?returnTo=/path`:生成 `state`、`nonce`、`code_verifier`(存主库表 `csap_team_oidc_state` 10 分钟,见下),写 `CSAP_TEAM_OIDC` Cookie(HttpOnly、SameSite=Lax)绑定浏览器,302 到授权端点。`returnTo` 只接受站内路径。
+2. 回调:校验 `state` 与 Cookie,一次性使用(删掉那一行的请求才拿得到);用 code + `code_verifier` 换令牌;校验 ID Token 的签名(JWKS,只接受 RS256/384/512、ES256/384/512)、`iss`、`aud`(多个时还要 `azp`)、`exp`、`nonce`。ID Token 里没有用户名或组时再读 userinfo(`sub` 必须一致)。
 3. 成功后签发和本地登录相同的会话 Cookie,跳 `returnTo`;失败跳 `/login?ssoError=<code>`,原因记审计,不把提供方的原文带给浏览器。`state` 校验不过的只记日志不记审计(这种请求免登录就能构造,避免刷审计链)。
+
+进行中状态的存法:团队版重启后未完成的登录仍能走完。库里只放 `state` 和浏览器 Cookie 的 SHA-256;`code_verifier` 用 AES-256-GCM 加密,密钥由原始 `state` 派生(`state` 不入库,只拿到数据库解不开,也不用另配密钥);`nonce`、`returnTo` 是明文。取出即删除;过期行每 5 分钟清理一次;进行中的总数上限约 10000,满了返回 `LOCKED`。状态入库**不代表支持多实例**,团队版整体仍只支持单实例。
 
 `ssoError`:`state`(过期或重复)、`provider`(提供方报错或不可达)、`token`(ID Token 校验失败)、`denied`(不在 allowed-groups)、`no_account`(auto-create=false)、`disabled`(账号停用)。
 
@@ -305,6 +307,7 @@ csap:
 |---|---|
 | `csap_team_oidc_identity` | `provider` VARCHAR(32), `subject` VARCHAR(255), `user_id` BIGINT, `created_at` BIGINT, `last_login_at` BIGINT;PK (`provider`,`subject`) |
 | `csap_team_oidc_grant` | `user_id` BIGINT, `provider` VARCHAR(32), `project_id` BIGINT(0 = 管理员), `role` VARCHAR(16);PK (`user_id`,`provider`,`project_id`) |
+| `csap_team_oidc_state` | `state_hash` VARCHAR(64) PK, `provider` VARCHAR(32), `browser_hash` VARCHAR(64), `nonce` VARCHAR(64), `verifier_enc` VARCHAR(255), `return_to` 长文本, `expires_at` BIGINT;索引 (`expires_at`) |
 
 ### 3.8 企业微信 / 钉钉 / 飞书
 

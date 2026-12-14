@@ -278,7 +278,8 @@ class UnitTests {
                 "csap_team_audit", "csap_team_webhook", "csap_team_webhook_delivery", "csap_team_cursor", "csap_team_service_env",
                 "csap_team_env_instance", "csap_team_comment", "csap_team_doc_snapshot", "csap_team_diff_ignore",
                 "csap_team_metric_minute", "csap_team_metric_hour", "csap_team_metric_rule", "csap_team_metric_alert",
-                "csap_team_service_role", "csap_team_api_acl", "csap_team_oidc_identity", "csap_team_oidc_grant");
+                "csap_team_service_role", "csap_team_api_acl", "csap_team_oidc_identity", "csap_team_oidc_grant",
+                "csap_team_oidc_state");
         String template = Files.readString(Paths.get("schema-template.sql"), StandardCharsets.UTF_8);
         Map<String, String[]> dialects = Map.of(
                 "mysql", new String[] {"LONGTEXT", "id BIGINT AUTO_INCREMENT PRIMARY KEY", " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"},

@@ -112,6 +112,7 @@ public abstract class UpgradeTests extends AbstractIT {
         jdbc.queryForList("SELECT env_key, source_env FROM csap_team_change");
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM csap_team_doc_snapshot", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM csap_team_diff_ignore", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM csap_team_oidc_state", Integer.class));
 
         // 2. 服务地址 -> csap_team_service_env(默认环境 default);project_service 的列保留
         Map<String, Object> reg = jdbc.queryForMap("SELECT * FROM csap_team_service_env WHERE service = 'old-registered'");
