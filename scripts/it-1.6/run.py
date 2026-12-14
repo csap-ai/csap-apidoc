@@ -37,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ["IT_ROOT"])
 WORK = Path(os.environ["IT_WORK"])
+WORK.mkdir(parents=True, exist_ok=True)
 JAR_OLD = os.environ["IT_JAR_OLD"]
 JAR_NEW = os.environ["IT_JAR_NEW"]
 GOAPP = os.environ["IT_GOAPP"]
