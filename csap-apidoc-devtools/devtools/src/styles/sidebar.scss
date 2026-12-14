@@ -209,3 +209,14 @@
     }
   }
 }
+
+html[data-theme='dark'] {
+  #app .sidebar-container {
+    background-color: var(--csap-bg-primary);
+    border-right: 1px solid var(--csap-split);
+  }
+
+  .sidebar-logo-container {
+    background: var(--csap-bg-primary);
+  }
+}

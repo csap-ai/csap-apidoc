@@ -7,6 +7,111 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-14
+
+From 1.6.0 Java, Go and the team edition share one version number, and team edition changes
+are listed here.
+
+### Added
+
+- **Rust (preview): `csap-apidoc-rust/`, a third implementation.** For axum 0.8: the same
+  `/csap/apidoc` document protocol, `method-field.yaml` rules with hot reload (including the
+  plain-name fallback for single-value parameters), response field filtering and request
+  validation as tower layers. It runs the shared validation golden cases, and its document
+  output is compared line by line with the Go implementation. No docs page, DevTools,
+  database rule sources or actix-web yet; crates are not published. See
+  [csap-apidoc-rust/README.md](csap-apidoc-rust/README.md) for the differences from Java and Go.
+
+- **Go: echo (v4), chi (v5) and fiber (v2) adapters** (`adapter/echo`, `adapter/chi`,
+  `adapter/fiber`), with the same features as gin and net/http: route declaration and
+  collection of undeclared routes, response field filtering, request validation, docs page /
+  DevTools / Mock / JSON Schema mounting, and groups. Each is a separate Go module with its own
+  tag (`csap-apidoc-go/adapter/{echo,chi,fiber}/v1.6.0`), so projects that only use gin or
+  net/http get no new dependencies. Examples: `examples/echo-basic`, `chi-basic`,
+  `fiber-basic`. See `csap-apidoc-go/CHANGELOG.md`.
+
+- **Team edition: release records and breaking-change alerts.** When a service's API document
+  changes, the team server stores a snapshot and compares it with the previous one, using the
+  same rules as `csap-apidoc-diff` (ported to Java; both implementations run the same golden
+  cases). A new "release records" page shows a timeline across services and environments with
+  breaking changes highlighted; a new webhook event `docs.breaking` reports them; an ignore
+  list can be kept per service; saving it re-evaluates the service's existing records (no
+  notification is re-sent or withdrawn). An empty endpoint list, as returned by a service
+  that is still starting, is ignored when endpoints were recorded before. Services need no
+  change. See the
+  [design](csap-apidoc-team/docs/design/team-1.6.md) and the
+  [user guide](csap-apidoc-team/docs/user-guide.md). New setting
+  `csap.team.releases.keep-per-service` (default 200).
+
+- **Team edition: fine-grained permissions.** A project member's role can be overridden per
+  service (viewer, developer, maintainer or invisible). Single endpoints can be marked
+  sensitive (visible to developers and above, or maintainers only), and their rules can be
+  locked so that only maintainers may change them. Every read and write API, doc search,
+  release records, exports, the MCP audit view and webhook text honour these settings;
+  permission changes are audited. There is no field-level control, and the settings do not
+  protect a service's own `/csap/apidoc`. Managed under "Admin → Permissions", see the
+  [admin guide](csap-apidoc-team/docs/admin-guide.md).
+
+- **Team edition: single sign-on with OpenID Connect.** Authorization code flow with PKCE,
+  several providers, accounts created on first login, group-to-project-role mapping, and an
+  option to turn off local passwords while keeping emergency administrators. Sessions and the
+  audit log record the login method. Logins in progress are kept in the team database (PKCE
+  verifier encrypted), so a restart does not break them; the team server as a whole is still
+  single-instance. LDAP is not supported. New settings under
+  `csap.team.auth.*`, see the [SSO guide](csap-apidoc-team/docs/sso.md). Tested against a
+  built-in mock provider and against Keycloak 26.8.
+
+- **DevTools dark mode.** DevTools follows the system theme by default and can be switched to
+  light, dark or "follow system" from the header (also on the login page). The choice is stored
+  in the browser under the same key as the docs page (`csap-apidoc:theme`), so `/csap-api.html`
+  and `/devtools-ui` always show the same theme.
+
+- **Team edition: API monitoring.** Services can report, per endpoint, call counts, error counts
+  (4xx / 5xx) and a latency histogram once a minute; parameters and response bodies are never
+  collected. A new "monitoring" page shows traffic, error rate, P95 / P99 and a slow-endpoint
+  ranking; threshold alerts go out through the existing webhooks (new event `metrics.alert`).
+  Minute data is kept 7 days and rolled up into hourly data kept 90 days
+  (`csap.team.metrics.minute-retention-days` / `hour-retention-days`), in the team database.
+  Collection is **off by default**: set `csap.apidoc.team.metrics.enabled=true`
+  (`csap-apidoc-team-client`, Spring Boot 2 and 3), or `team.Options.Metrics` plus the adapter's
+  `Metrics` middleware (Go). See the
+  [protocol](docs/design/team-integration.md) and
+  [connecting services](csap-apidoc-team/docs/connect-services.md).
+
+### Changed
+
+- **Java and Go (behavior change): hidden endpoints are still filtered and validated.**
+  Hiding an endpoint now only keeps it out of the documentation (document JSON, docs page,
+  exports, mock); response field filtering and request validation apply to it as to any other
+  endpoint. Rust already behaved this way. Covered: Java `@Api(hidden = true)`,
+  `@Api(hiddenMethod = ...)` and `@ApiOperation(hidden = true)`, with or without DevTools;
+  Go `Operation.Hidden()` and `GroupInfo{Hidden: true}`. Before, neither ran for them.
+  **Check before upgrading:** if a hidden endpoint has field rules, `required` flags or
+  constraint annotations, then with response filtering on, fields outside its whitelist are now
+  removed, and with validation in enforce mode invalid requests are now rejected. To keep the
+  old behavior for one endpoint, turn it off per endpoint
+  (`csap.apidoc.runtime.filter.endpoints`, `csap.validation.endpoints`; Go:
+  `Options.FilterEndpoints`, `validate.Options.Endpoints`). Java now also scans hidden
+  endpoints at startup, so it may warn about their stale rules; if one cannot be scanned it is
+  skipped with a warning. DevTools is unchanged: Java DevTools lists hidden endpoints and can
+  edit their rules, Go DevTools does not list them. `showMethod` is not affected.
+
+- **Team edition: database schema version 3** (eleven new tables, no change to existing ones).
+  It is applied at startup. With `csap.team.database.create-tables=false`, run
+  `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
+  have not been verified against a real database.
+
+### Fixed
+
+- **Go (gin)**: with `gin.Recovery()` registered before `ResponseFilter`, a panic in an
+  endpoint that has response rules returned 200 with an empty body; it now returns the 500
+  written by Recovery.
+- **Go (gin)**: JSON responses whose handler did not set `Content-Type` were not filtered; they
+  are now detected by content and filtered, as with net/http, echo, chi and fiber.
+- **Go**: a map response (such as `map[string]any`) without a common wrapper and with response
+  rules was filtered to `{}`. The rule paths with `include: true` are now used as the
+  whitelist; without such rules the response is returned unchanged.
+
 ## [1.5.1] - 2026-11-27
 
 Patch release, together with Go v0.3.1. No configuration changes.

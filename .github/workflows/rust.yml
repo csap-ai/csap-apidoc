@@ -1,0 +1,76 @@
+name: Rust (csap-apidoc-rust)
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'csap-apidoc-rust/**'
+      - 'csap-apidoc-go/**'
+      - 'docs/conformance/**'
+      - '.github/workflows/rust.yml'
+  pull_request:
+    paths:
+      - 'csap-apidoc-rust/**'
+      - 'csap-apidoc-go/**'
+      - 'docs/conformance/**'
+      - '.github/workflows/rust.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: csap-apidoc-rust
+
+jobs:
+  test:
+    name: test (rust stable)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            csap-apidoc-rust/target
+          key: rust-${{ runner.os }}-${{ hashFiles('csap-apidoc-rust/Cargo.lock') }}
+
+      - name: toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace --locked
+
+  # 文档输出的基准由 Go 版生成:Go 版输出变了要重新生成基准,Rust 版跟着对齐
+  parity-golden:
+    name: parity golden is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: csap-apidoc-rust/crates/csap-apidoc-axum/tests/parity/go.sum
+
+      - name: regenerate and compare
+        working-directory: csap-apidoc-rust/crates/csap-apidoc-axum/tests/parity
+        run: |
+          go run .
+          # 只有返回里的时间戳允许不同
+          changed="$(git diff -U0 -- golden | grep -E '^[+-][^+-]' | grep -v '"time":' || true)"
+          if [ -n "$changed" ]; then echo "$changed"; exit 1; fi

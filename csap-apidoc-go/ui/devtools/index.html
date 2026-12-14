@@ -5,10 +5,28 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CSAP API Devtools</title>
-    <script type="module" crossorigin src="/assets2/index-CJ8jHity.js"></script>
+    <script>
+      // 在样式和脚本加载前设置主题,避免暗色模式下先闪白。
+      // 与 src/theme/themeMode.ts 保持一致:键 csap-apidoc:theme,值 light / dark / system。
+      (function () {
+        var mode = 'system';
+        try {
+          var stored = window.localStorage.getItem('csap-apidoc:theme');
+          if (stored === 'light' || stored === 'dark' || stored === 'system') mode = stored;
+        } catch (e) {}
+        var dark = false;
+        try {
+          dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {}
+        var theme = dark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets2/index-QOoWbhqL.js"></script>
     <link rel="modulepreload" crossorigin href="/assets2/react-vendor-BZLq9CGJ.js">
-    <link rel="modulepreload" crossorigin href="/assets2/antd-vendor-nxw7z9uH.js">
-    <link rel="stylesheet" crossorigin href="/assets2/index-XKYEbtCj.css">
+    <link rel="modulepreload" crossorigin href="/assets2/antd-vendor-Fr1HsJPh.js">
+    <link rel="stylesheet" crossorigin href="/assets2/index-CDgrmKXi.css">
   </head>
   <body>
     <div id="root"></div>

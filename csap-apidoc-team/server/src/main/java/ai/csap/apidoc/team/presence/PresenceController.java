@@ -17,6 +17,7 @@ import ai.csap.apidoc.team.auth.Role;
 import ai.csap.apidoc.team.auth.SessionUser;
 import ai.csap.apidoc.team.common.ApiException;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.perm.Scope;
 
 @RestController
 @RequestMapping("/api/v1/presence")
@@ -50,10 +51,8 @@ public class PresenceController {
     public Map<String, Object> put(@RequestBody Map<String, Object> body) {
         SessionUser u = access.user();
         Target t = target(body);
-        access.requireViewService(t.service());
-        Long pid = access.projectOfService(t.service());
-        Role r = pid == null ? null : access.roleIn(u, pid);
-        if (r == null || !r.atLeast(Role.DEVELOPER)) {
+        Scope scope = access.requireViewApi(t.service(), t.ruleKey());
+        if (!scope.atLeast(t.service(), Role.DEVELOPER)) {
             throw ApiException.forbidden("只读成员不能上报编辑状态");
         }
         presence.touch(t.env(), t.service(), t.ruleKey(), u.id(), u.displayName());
@@ -71,7 +70,8 @@ public class PresenceController {
     @GetMapping
     public List<Map<String, Object>> list(@RequestParam(required = false) String env, @RequestParam String service) {
         SessionUser u = access.user();
-        access.requireViewService(service);
-        return presence.list(environments.require(env).key(), service, u.id());
+        Scope scope = access.requireViewService(service);
+        return presence.list(environments.require(env).key(), service, u.id()).stream()
+                .filter(m -> scope.canView(service, (String) m.get("ruleKey"))).toList();
     }
 }

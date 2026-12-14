@@ -1,0 +1,41 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/csap-apidoc",
+    "crates/csap-apidoc-derive",
+    "crates/csap-apidoc-axum",
+    "examples/axum-basic",
+]
+
+[workspace.package]
+version = "1.6.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/csap-ai/csap-apidoc"
+# 预览版:先禁止发布
+publish = false
+
+[workspace.dependencies]
+csap-apidoc = { path = "crates/csap-apidoc", version = "1.6.0" }
+csap-apidoc-derive = { path = "crates/csap-apidoc-derive", version = "1.6.0" }
+csap-apidoc-axum = { path = "crates/csap-apidoc-axum", version = "1.6.0" }
+
+axum = "0.8"
+bytes = "1"
+form_urlencoded = "1"
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+proc-macro2 = "1"
+quote = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+serde_yaml = "0.9"
+sha1 = "0.10"
+syn = { version = "2", features = ["full"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
+tower = { version = "0.5", features = ["util"] }
+tower-layer = "0.3"
+tower-service = "0.3"
+tracing = "0.1"

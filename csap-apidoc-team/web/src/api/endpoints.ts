@@ -13,7 +13,11 @@ export const setupApi = {
 
 export const authApi = {
   login: (b: { username: string; password: string }) => post<T.Me>('/auth/login', b, true),
-  logout: () => post<void>('/auth/logout'),
+  /** SSO 会话且提供方支持时返回 logoutUrl,要跳过去一起退出 */
+  logout: () => post<{ logoutUrl?: string } | undefined>('/auth/logout'),
+  methods: () => request<T.AuthMethods>('/auth/methods', { silent: true }),
+  /** 整页跳转,不走 fetch */
+  oidcStartUrl: (provider: string, returnTo: string) => url(`/auth/oidc/${encodeURIComponent(provider)}/start`, { returnTo }),
   me: () => request<T.Me>('/auth/me', { silent: true }),
   password: (b: { oldPassword: string; newPassword: string }) => post<void>('/auth/password', b),
 };
@@ -59,6 +63,14 @@ export const serviceApi = {
     request<T.ServiceInfo>(`/services/${encodeURIComponent(service)}`, { method: 'PATCH', body: b, query: { env } }),
   /** 带 env:只删该环境的地址和实例;不带:删整个服务 */
   remove: (service: string, env?: string) => request<void>(`/services/${encodeURIComponent(service)}`, { method: 'DELETE', query: { env } }),
+};
+
+export const permissionApi = {
+  get: (service: string) => request<T.ServicePermissions>(`/services/${encodeURIComponent(service)}/permissions`),
+  setMember: (service: string, userId: number, role: T.ServiceRoleOverride | null) =>
+    request<void>(`/services/${encodeURIComponent(service)}/permissions/members/${userId}`, { method: 'PUT', body: { role } }),
+  setApi: (service: string, b: { apiKey: string; minRole: T.ApiMinRole | null; rulesLocked: boolean }) =>
+    request<void>(`/services/${encodeURIComponent(service)}/permissions/api`, { method: 'PUT', body: b }),
 };
 
 export const docApi = {
@@ -136,6 +148,41 @@ export const auditApi = {
     request<T.McpAuditPage>('/audit/mcp', { query: q as Q }),
   /** 校验哈希链(仅管理员);不传范围 = 全部 */
   verify: (q?: { fromId?: number; toId?: number }) => request<T.AuditVerifyResult>('/audit/verify', { query: q as Q }),
+};
+
+export interface ReleaseQuery {
+  projectId?: number;
+  env?: string;
+  service?: string;
+  level?: 'breaking' | 'warning';
+  page?: number;
+  size?: number;
+}
+export const releaseApi = {
+  list: (q: ReleaseQuery) => request<T.Paged<T.ReleaseRecord>>('/releases', { query: q as Q }),
+  get: (id: number) => request<T.ReleaseDetail>(`/releases/${id}`),
+  snapshotUrl: (id: number, side: 'old' | 'new') => url(`/releases/${id}/snapshot`, { side }),
+  ignore: (service: string) => request<T.DiffIgnore>(`/services/${encodeURIComponent(service)}/diff-ignore`),
+  saveIgnore: (service: string, rules: string) =>
+    request<T.DiffIgnore>(`/services/${encodeURIComponent(service)}/diff-ignore`, { method: 'PUT', body: { rules } }),
+};
+
+export interface MetricsQuery {
+  env?: string;
+  projectId?: number;
+  service?: string;
+  method?: string;
+  path?: string;
+  from?: number;
+  to?: number;
+}
+export const metricsApi = {
+  query: (q: MetricsQuery) => request<T.MetricsData>('/metrics', { query: q as Q }),
+  rules: () => request<T.MetricRule[]>('/metrics/rules'),
+  createRule: (b: T.MetricRuleInput) => post<T.MetricRule>('/metrics/rules', b),
+  updateRule: (id: number, b: Partial<T.MetricRuleInput>) => request<T.MetricRule>(`/metrics/rules/${id}`, { method: 'PATCH', body: b }),
+  removeRule: (id: number) => request<void>(`/metrics/rules/${id}`, { method: 'DELETE' }),
+  alerts: () => request<T.MetricAlert[]>('/metrics/alerts'),
 };
 
 export const webhookApi = {

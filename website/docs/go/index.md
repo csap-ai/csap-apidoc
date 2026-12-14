@@ -13,15 +13,21 @@ CSAP Apidoc 的 Go 实现,是仓库 `csap-apidoc-go/` 目录下的独立 Go 模�
 - **规则文件与 Java 通用**:YAML 规则与 Java 的 `method-field.yaml` 格式相同,Java 项目的规则文件可以直接拿来用。
 - **导出**:OpenAPI 3.1(`/csap/openapi.json`)和 Postman Collection(`/csap/openapi/postman`)。
 
-当前版本 **v0.3.1**,最低 Go 1.22,协议 Apache-2.0。源码与设计文档见 [csap-apidoc-go](https://github.com/csap-ai/csap-apidoc/tree/main/csap-apidoc-go)。
+当前版本 **v1.6.0**,最低 Go 1.22,协议 Apache-2.0。源码与设计文档见 [csap-apidoc-go](https://github.com/csap-ai/csap-apidoc/tree/main/csap-apidoc-go)。
 
 ## 安装
 
 ```bash
-go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v0.3.1
+go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v1.6.0
 ```
 
 根包只依赖标准库;用到 gin 适配、YAML 规则时才会编译对应的依赖。SQL 规则来源不引入任何数据库驱动,由你自己 import。
+
+echo、chi、fiber 适配器(1.6.0 起)各是独立的 Go 模块,用哪个装哪个,不用的框架不会进你的依赖:
+
+```bash
+go get github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/echo@v1.6.0   # 或 adapter/chi、adapter/fiber
+```
 
 ## 接入 gin
 
@@ -133,7 +139,58 @@ http.ListenAndServe(":8080", mux)
 
 路径参数用 `r.PathValue` 取。`ServeMux` 不能列出已注册的路由,所以只有通过 `Mux` 注册的路由会出现在文档里;过滤和校验中间件也要用 `m.Use` 注册(需要知道请求命中了哪条路由)。
 
-完整示例:仓库里的 `examples/gin-basic`、`examples/nethttp-basic`,在 `csap-apidoc-go` 目录下执行 `go run ./examples/gin-basic` 后打开 `http://localhost:8080/csap-api.html`。
+## 接入 echo / chi / fiber(1.6.0 起)
+
+`doc`、`v := validate.New(doc, ...)`、`dt := devtools.MustNew(doc, ...)` 的创建方式同上。能力与 gin、net/http 相同:路由声明、返回过滤、请求校验、文档页、DevTools、Mock、JSON Schema、分组。没有声明的路由也会出现在文档里。
+
+**echo(v4)**
+
+```go
+import echoadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/echo"
+
+e := echo.New()
+e.Use(echoadapter.ResponseFilter(doc), echoadapter.RequestValidator(v))
+r := echoadapter.Mount(e, doc)
+api := r.Group("/api/v1/users")
+api.GET("/:id", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+echoadapter.MountDevtools(e, dt)
+```
+
+参数顺序与 echo 一致:业务 handler 在前,路由中间件在后。中间件用 `e.Use` 或路由组的 `Use` 注册,不要用 `e.Pre`。handler 返回 error、由 `HTTPErrorHandler` 写出的错误体不过滤。
+
+**chi(v5)**
+
+```go
+import chiadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/chi"
+
+r := chi.NewRouter()
+r.Use(chiadapter.ResponseFilter(doc), chiadapter.RequestValidator(v)) // chi 要求在注册路由(含 Mount)之前
+m := chiadapter.Mount(r, doc)
+m.Route("/api/v1/users", func(api *chiadapter.Router) {
+    api.Get("/{id}", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+})
+chiadapter.MountDevtools(r, dt)
+```
+
+`Router` 有 `Route/Group/With/Use/Method/Get/Post/Put/Delete/Patch`;已有的子路由用 `m.Wrap(sub, "/挂载路径")` 包装。路径参数的正则约束(`{id:[0-9]+}`)不进文档。
+
+**fiber(v2)**
+
+```go
+import fiberadapter "github.com/csap-ai/csap-apidoc/csap-apidoc-go/adapter/fiber"
+
+app := fiber.New()
+app.Use(fiberadapter.ResponseFilter(doc))
+app.Use(fiberadapter.RequestValidator(v))
+r := fiberadapter.Mount(app, doc)
+api := r.Group("/api/v1/users")
+api.Get("/:id", apidoc.Op("example.UserController", "get").Req(GetUserReq{}).Resp(User{}), getUser)
+fiberadapter.MountDevtools(app, dt)
+```
+
+中间件可以装在 `app.Use`、路由组或单个路由上。传给 `ShouldFilter`、`OnViolation` 等钩子的 `*http.Request` 是从 fiber 请求转换的副本。`compress` 中间件放在过滤中间件之前(外层);流式响应不过滤;DevTools 的请求体还受 `fiber.Config.BodyLimit`(默认 4MB)限制。fiber v3 需要 Go 1.25 以上,本适配器用 v2。
+
+完整示例:仓库 `csap-apidoc-go/examples/` 下的 `gin-basic`、`nethttp-basic`(在 `csap-apidoc-go` 目录执行 `go run ./examples/gin-basic`),以及独立模块 `echo-basic`、`chi-basic`、`fiber-basic`(进入目录执行 `go run .`,端口 8082 / 8083 / 8084)。
 
 ## 字段规则(YAML,与 Java 兼容)
 
@@ -275,7 +332,7 @@ dt, err := devtools.New(doc, devtools.Options{
     Realm: "csap-apidoc devtools",                                     // 浏览器弹出登录框
 })
 if err != nil { ... }
-ginadapter.MountDevtools(r, dt)       // gin
+ginadapter.MountDevtools(r, dt)       // gin;echo / chi / fiber 适配器同名函数
 // nethttpadapter.MountDevtools(mux, dt) // net/http
 ```
 
@@ -315,7 +372,7 @@ apidoc.Op("...", "get").HeaderHint("X-Trace-Id", "链路 ID", "abc", false).APIK
 
 ## 已知限制
 
-- 目前只有 gin 和标准库 net/http 适配器;echo、chi、fiber 等在后续版本。
+- 适配器:gin、标准库 net/http、echo(v4)、chi(v5)、fiber(v2)。fiber v3、其他框架暂无。
 - 返回过滤需要缓冲整个响应,额外开销约为 JSON 编码耗时的一半;流式输出的接口不要配置返回规则。
 - 规则来源按字段合并:后台写入 SQL 时,YAML 里已放行的字段无法通过 SQL"取消放行"。建议同一个接口的规则只放在一个可写来源里。
 - 后台管理不提供 Java 版的"新增接口方法"、`hiddenMethod`(Java 也是空实现)等依赖 Java 代码生成的功能;`/csap/yaml/writeSelect` 改为"给还没有规则的接口按当前代码生成一份完整规则"。

@@ -132,6 +132,10 @@ public class TeamRegistrar implements AutoCloseable {
         this.deregisterBody = toJson(dereg);
     }
 
+    public Registration getRegistration() {
+        return reg;
+    }
+
     /**
      * 启动后台线程:立即注册一次,之后按心跳周期重复发送。重复调用无效。
      */

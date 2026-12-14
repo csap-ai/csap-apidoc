@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAppStore, useUserStore, useSettingsStore } from '@/store'
 import Breadcrumb from '@/components/Breadcrumb'
 import Hamburger from '@/components/Hamburger'
+import ThemeSwitcher from '@/components/ThemeSwitcher'
 import './Navbar.scss'
 
 const Navbar: React.FC = () => {
@@ -63,6 +64,7 @@ const Navbar: React.FC = () => {
       <Breadcrumb className="breadcrumb-container" />
 
       <div className="right-menu">
+        <ThemeSwitcher className="theme-switcher" />
         <Dropdown menu={{ items: menuItems }} trigger={['click']}>
           <div className="avatar-container">
             <div className="avatar-wrapper">

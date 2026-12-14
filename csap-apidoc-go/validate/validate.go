@@ -126,6 +126,9 @@ func modeName(m Mode) string {
 	return "off"
 }
 
+// Doc 返回校验所用的文档。路由匹配在中间件之后才完成的框架(chi、fiber),适配器用它自己查找接口。
+func (v *Validator) Doc() *apidoc.Doc { return v.doc }
+
 // ModeFor 返回某个接口生效的模式。
 func (v *Validator) ModeFor(endpointKey string) Mode {
 	if m, ok := v.opts.Endpoints[endpointKey]; ok {

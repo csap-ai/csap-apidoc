@@ -8,7 +8,6 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import ai.csap.apidoc.team.audit.AuditService;
-import ai.csap.apidoc.team.auth.Access;
 import ai.csap.apidoc.team.auth.Role;
 import ai.csap.apidoc.team.auth.SessionUser;
 import ai.csap.apidoc.team.common.ApiException;
@@ -26,14 +25,12 @@ public class CommentService {
     static final int MAX_BODY = 4000;
 
     private final Db db;
-    private final Access access;
     private final AuditService audit;
     private final ChangeService changes;
     private final UserService users;
 
-    public CommentService(Db db, Access access, AuditService audit, ChangeService changes, UserService users) {
+    public CommentService(Db db, AuditService audit, ChangeService changes, UserService users) {
         this.db = db;
-        this.access = access;
         this.audit = audit;
         this.changes = changes;
         this.users = users;
@@ -94,8 +91,7 @@ public class CommentService {
 
     public Map<String, Object> create(SessionUser u, long changeId, Object bodyRaw, Object itemRaw) {
         ChangeService.Info info = changes.info(Who.console(u), changeId);
-        Role role = access.roleIn(u, info.projectId());
-        if (role == null || !role.atLeast(Role.DEVELOPER)) {
+        if (!changes.hasRole(u, changeId, Role.DEVELOPER)) {
             throw ApiException.forbidden("只读成员不能发表评论");
         }
         String body = body(bodyRaw);
@@ -144,8 +140,7 @@ public class CommentService {
     public Map<String, Object> delete(SessionUser u, long id) {
         Row r = load(id);
         ChangeService.Info info = changes.info(Who.console(u), r.changeId());
-        Role role = access.roleIn(u, info.projectId());
-        boolean allowed = r.authorId() == u.id() || u.isAdmin() || (role != null && role.atLeast(Role.MAINTAINER));
+        boolean allowed = r.authorId() == u.id() || u.isAdmin() || changes.hasRole(u, r.changeId(), Role.MAINTAINER);
         if (!allowed) {
             throw ApiException.forbidden("只能删除自己的评论");
         }

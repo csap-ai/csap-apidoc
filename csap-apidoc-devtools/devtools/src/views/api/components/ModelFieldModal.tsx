@@ -193,13 +193,13 @@ const ModelFieldModal = forwardRef<ModelFieldModalRef, ModelFieldModalProps>(({ 
               <div>
                 <div><strong>字段名:</strong> {text}</div>
                 <div><strong>键名:</strong> {record.keyName}</div>
-                {isExisting && <div style={{ color: '#52c41a' }}>✓ 已添加</div>}
+                {isExisting && <div style={{ color: 'var(--dt-success-text)' }}>✓ 已添加</div>}
               </div>
             }
           >
-            <span style={{ color: isExisting ? '#1890ff' : undefined, cursor: 'pointer' }}>
+            <span style={{ color: isExisting ? 'var(--dt-primary-text)' : undefined, cursor: 'pointer' }}>
               {text}
-              {isExisting && <span style={{ marginLeft: 8, fontSize: 12, color: '#52c41a' }}>✓ 已添加</span>}
+              {isExisting && <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--dt-success-text)' }}>✓ 已添加</span>}
             </span>
           </Tooltip>
         )
@@ -255,8 +255,8 @@ const ModelFieldModal = forwardRef<ModelFieldModalRef, ModelFieldModalProps>(({ 
         </Button>,
       ]}
     >
-      <div style={{ marginBottom: 12, padding: 8, background: '#e6f7ff', borderRadius: 4 }}>
-        <span style={{ color: '#1890ff', fontWeight: 500 }}>
+      <div style={{ marginBottom: 12, padding: 8, background: 'var(--dt-primary-soft)', borderRadius: 4 }}>
+        <span style={{ color: 'var(--dt-primary-text)', fontWeight: 500 }}>
           💡 提示：已添加的字段会自动选中并显示&quot;✓ 已添加&quot;标记，再次选中可修改其配置
         </span>
       </div>

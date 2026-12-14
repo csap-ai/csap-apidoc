@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
-    // CI 机器比本机慢一倍左右,antd 弹窗在 jsdom 里渲染较慢
-    testTimeout: 30000,
+    // GitHub Actions 的机器比本机慢很多(1.6.0 发版时单个用例在 CI 上超过 30 秒),antd 弹窗在 jsdom 里渲染较慢
+    testTimeout: process.env.CI ? 120000 : 30000,
   },
 }));

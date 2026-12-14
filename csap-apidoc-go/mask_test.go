@@ -278,3 +278,47 @@ func TestShouldFilterDefault(t *testing.T) {
 		t.Fatal("custom ShouldFilter not used")
 	}
 }
+
+// 返回值是 map[string]any、没有外层包装、但配了返回规则:按规则路径白名单过滤,不能被裁成 {}。
+func TestMapRespWithoutWrapperUsesRulePaths(t *testing.T) {
+	sample := map[string]any{"id": 1, "name": "a", "meta": map[string]any{"x": 1, "y": 2}}
+	for _, mode := range []filter.Mode{filter.ModePath, filter.ModeCsap} {
+		d := New(Options{
+			FilterMode: mode,
+			Strategies: []strategy.Strategy{strategy.NewMemory(strategy.Rules{"G.m": {Response: map[string]strategy.FieldRule{
+				"id":     {Include: model.Bool(true)},
+				"meta.x": {Include: model.Bool(true)},
+				"name":   {Include: model.Bool(false)},
+			}}})},
+		})
+		d.Register("GET", "/m", Op("G", "m").Resp(map[string]any{}), "")
+		mask := d.Snapshot().Endpoint("GET", "/m").ResponseMask
+		if mask == nil {
+			t.Fatalf("mode %d: map response with include rules should be filtered", mode)
+		}
+		if got := render(t, mask, sample); got != `{"id":1,"meta":{"x":1}}` {
+			t.Fatalf("mode %d: got %s", mode, got)
+		}
+	}
+	// 只有 include: false 的规则:没有白名单,原样输出
+	d := New(Options{Strategies: []strategy.Strategy{strategy.NewMemory(strategy.Rules{"G.m": {Response: map[string]strategy.FieldRule{
+		"name": {Include: model.Bool(false)},
+	}}})}})
+	d.Register("GET", "/m", Op("G", "m").Resp(map[string]any{}), "")
+	if d.Snapshot().Endpoint("GET", "/m").ResponseMask != nil {
+		t.Fatal("map response without include rules must not be filtered")
+	}
+}
+
+// 对照:map 的值是结构体时,规则能命中字段,照常过滤。
+func TestMapOfStructRespFiltered(t *testing.T) {
+	d := New(Options{
+		Strategies: []strategy.Strategy{strategy.NewMemory(strategy.Rules{"G.m": {Response: map[string]strategy.FieldRule{
+			"id": {Include: model.Bool(true)},
+		}}})},
+	})
+	d.Register("GET", "/m", Op("G", "m").Resp(map[string]team{}), "")
+	if d.Snapshot().Endpoint("GET", "/m").ResponseMask == nil {
+		t.Fatal("map of struct with hit rules should still be filtered")
+	}
+}

@@ -13,6 +13,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 import ai.csap.apidoc.team.common.Json;
 import ai.csap.apidoc.team.config.TeamProperties;
 import ai.csap.apidoc.team.db.Db;
+import ai.csap.apidoc.team.perm.Permissions;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
 
@@ -41,7 +43,11 @@ public class WebhookService {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final ScheduledThreadPoolExecutor pool;
 
-    public WebhookService(Db db, TeamProperties props) {
+    private static final String REDACTED = "(敏感接口)";
+    private final Permissions permissions;
+
+    public WebhookService(Db db, TeamProperties props, Permissions permissions) {
+        this.permissions = permissions;
         this.db = db;
         this.props = props;
         this.pool = new ScheduledThreadPoolExecutor(4, r -> {
@@ -110,7 +116,14 @@ public class WebhookService {
     }
 
     /** 触发事件:匹配的 webhook 异步发送,不阻塞也不影响调用方。 */
-    public void fire(WebhookEvent ev) {
+    public void fire(WebhookEvent raw) {
+        WebhookEvent ev;
+        try {
+            ev = redact(raw);
+        } catch (RuntimeException e) {
+            log.warn("触发 webhook 事件 {} 失败: {}", raw.event(), e.getMessage());
+            return;
+        }
         try {
             List<Hook> hooks = ev.projectId() == null
                     ? db.query("SELECT " + COLS + " FROM csap_team_webhook WHERE enabled = 1 AND project_id IS NULL", WebhookService::map)
@@ -124,6 +137,30 @@ public class WebhookService {
         } catch (RuntimeException e) {
             log.warn("触发 webhook 事件 {} 失败: {}", ev.event(), e.getMessage());
         }
+    }
+
+    /** 敏感接口不在通知里露出规则键(契约 team-1.6 第 2.3 节)。 */
+    private WebhookEvent redact(WebhookEvent ev) {
+        if (ev.items() == null || ev.items().isEmpty()) {
+            return ev;
+        }
+        Map<String, Set<String>> sensitive = new java.util.HashMap<>();
+        String text = ev.text();
+        boolean changed = false;
+        List<Map<String, String>> items = new ArrayList<>();
+        for (Map<String, String> item : ev.items()) {
+            String service = item.get("service");
+            String key = item.get("ruleKey");
+            if (key != null && sensitive.computeIfAbsent(service, permissions::sensitiveKeys).contains(key)) {
+                items.add(WebhookEvent.item(service, REDACTED));
+                text = text == null ? null : text.replace(key, REDACTED);
+                changed = true;
+            } else {
+                items.add(item);
+            }
+        }
+        return !changed ? ev : new WebhookEvent(ev.event(), ev.at(), ev.projectId(), ev.projectName(), ev.changeId(),
+                ev.changeTitle(), ev.author(), items, text, ev.envKey(), ev.envName(), ev.comment(), ev.checkpoint(), ev.release(), ev.alert());
     }
 
     /** 同步发送一次测试消息(不重试),返回投递记录。 */
@@ -251,10 +288,14 @@ public class WebhookService {
 
     public String link(WebhookEvent ev) {
         String base = props.getPublicUrl();
-        if (base == null || base.isBlank() || ev.changeId() == null) {
+        String path = ev.changeId() != null ? "/changes/" + ev.changeId()
+                : ev.release() != null ? "/releases/" + ev.release().get("id")
+                : ev.alert() != null ? "/monitor?service=" + URLEncoder.encode(ev.items().get(0).get("service"), StandardCharsets.UTF_8)
+                : null;
+        if (base == null || base.isBlank() || path == null) {
             return null;
         }
-        return base.replaceAll("/+$", "") + "/changes/" + ev.changeId();
+        return base.replaceAll("/+$", "") + path;
     }
 
     public HttpRequest buildRequest(Hook h, WebhookEvent ev) {
@@ -310,6 +351,16 @@ public class WebhookService {
                 m.put("change", change);
                 if (ev.comment() != null) {
                     m.put("comment", ev.comment());
+                }
+                if (ev.release() != null) {
+                    Map<String, Object> release = new LinkedHashMap<>(ev.release());
+                    release.put("url", link);
+                    m.put("release", release);
+                }
+                if (ev.alert() != null) {
+                    Map<String, Object> alert = new LinkedHashMap<>(ev.alert());
+                    alert.put("url", link);
+                    m.put("alert", alert);
                 }
                 m.put("env", ev.envKey() == null ? null : envMap(ev));
                 m.put("items", ev.items() == null ? List.of() : ev.items());

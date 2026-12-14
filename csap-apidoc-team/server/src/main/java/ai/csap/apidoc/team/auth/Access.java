@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 
 import ai.csap.apidoc.team.common.ApiException;
 import ai.csap.apidoc.team.db.Db;
+import ai.csap.apidoc.team.perm.Permissions;
+import ai.csap.apidoc.team.perm.Scope;
 
 /** 权限判断(契约第 3 节)。管理员在所有项目里等同维护者。 */
 @Component
@@ -15,8 +17,20 @@ public class Access {
 
     private final Db db;
 
-    public Access(Db db) {
+    private final Permissions permissions;
+
+    public Access(Db db, Permissions permissions) {
         this.db = db;
+        this.permissions = permissions;
+    }
+
+    /** 当前登录用户的权限快照(服务级覆盖、敏感接口)。 */
+    public Scope scope() {
+        return permissions.scope(user());
+    }
+
+    public Scope scope(SessionUser u) {
+        return permissions.scope(u);
     }
 
     public SessionUser user() {
@@ -82,19 +96,34 @@ public class Access {
         }, service);
     }
 
-    /** 能否查看某服务(管理员全部;其他人需是服务所在项目成员)。 */
+    /** 能否查看某服务(管理员全部;其他人按有效角色,契约 team-1.6 第 2.1 节)。 */
     public boolean canViewService(SessionUser u, String service) {
-        if (u.isAdmin()) {
-            return true;
-        }
-        Long pid = projectOfService(service);
-        return pid != null && memberRole(u.id(), pid) != null;
+        return u.isAdmin() || scope(u).canView(service);
     }
 
-    public void requireViewService(String service) {
-        SessionUser u = user();
-        if (!canViewService(u, service)) {
+    public Scope requireViewService(String service) {
+        Scope s = scope();
+        if (!s.canView(service)) {
             throw ApiException.notFound("服务不存在或无权查看");
         }
+        return s;
+    }
+
+    /** 能看服务里的这个接口(敏感接口对角色不够的人按不存在处理)。 */
+    public Scope requireViewApi(String service, String apiKey) {
+        Scope s = requireViewService(service);
+        if (!s.canView(service, apiKey)) {
+            throw ApiException.notFound("规则不存在或无权查看");
+        }
+        return s;
+    }
+
+    /** 有效角色至少为 min:看不到返回 NOT_FOUND,看得到但不够返回 FORBIDDEN。 */
+    public Scope requireServiceRole(String service, Role min) {
+        Scope s = requireViewService(service);
+        if (!s.atLeast(service, min)) {
+            throw ApiException.forbidden("没有权限执行此操作");
+        }
+        return s;
     }
 }

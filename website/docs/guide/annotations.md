@@ -101,13 +101,21 @@ public class User {
 
 - `value` / `description`：文档里 Controller 的名称和说明。
 - `position`：排序位置。
-- `hidden = true`：整个 Controller 不出现在文档里。
+- `hidden = true`：整个 Controller 不出现在文档里（见 [隐藏只影响文档](#隐藏只影响文档)）。
 - `hiddenMethod`：按**方法名**隐藏若干方法。
 - `showMethod`：白名单，设置后只展示列表里的方法。同一个方法同时出现在两个列表时，`hiddenMethod` 先生效（方法被隐藏）。
 - `status`：接口状态，取值 `DEFAULT`（开发中）、`FINISH`（完成）、`DEPRECATED`（过时）。
 - `protocols`：`HTTP`、`HTTPS`、`WS`、`WSS`。
 
 `@Api` 可以写在 Controller 实现的接口上，框架会通过接口找到它。
+
+### 隐藏只影响文档
+
+`@Api(hidden = true)`、`hiddenMethod`、`@ApiOperation(hidden = true)` 隐藏的接口不进文档（文档 JSON、文档页面、OpenAPI / Postman / JSON Schema 导出、Mock 里都没有），但[返回字段过滤](/guide/runtime-filter)和[参数校验](/guide/validation)照常生效，是否开启 DevTools 都一样。Go 版、Rust 版相同。
+
+- **1.6.0 起的行为变化**：以前这些接口在扫描时就被跳过，既不过滤也不校验。已经给它们配过规则、`required` 或约束注解的，升级前请检查。要对个别接口保持原行为，用 `csap.apidoc.runtime.filter.endpoints`、`csap.validation.endpoints` 按接口关闭。
+- DevTools 照旧能列出隐藏接口并编辑它们的规则（Go 版 DevTools 不列出隐藏接口，Rust 版没有 DevTools）。
+- `showMethod` 之外的方法不属于"隐藏"，仍然既不进文档，也不过滤、不按规则校验。
 
 ## 方法：@ApiOperation
 

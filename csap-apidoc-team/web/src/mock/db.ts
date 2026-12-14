@@ -1,8 +1,8 @@
 // mock 后端的内存数据库与业务逻辑,行为对照 docs/design/team-1.0.md 与 team-1.1.md。仅开发 / 测试使用。
 import { createTwoFilesPatch } from 'diff';
-import type {
+import type { ApiMinRole, AuthMethods, ServiceRoleOverride,
   AuditRecord, Change, ChangeItem, ChangeStatus, ConflictItem, DocPayload, Env, EnvDiffService, McpAuditRecord, Member, OpenChange, PresenceEntry,
-  Project, ProjectRole, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
+  MetricAlert, MetricRule, Project, ProjectRole, ReleaseDetail, DiffIgnore, ServiceEnvInfo, ServiceInfo, TokenInfo, User, Webhook, WebhookDelivery,
 } from '@/api/types';
 import { fixtureDocs, seedRules } from './fixtures';
 
@@ -38,6 +38,10 @@ export interface Db {
   members: { projectId: number; userId: number; role: ProjectRole; createdAt: number }[];
   envs: Env[];
   services: ServiceRow[];
+  /** 服务级角色覆盖 */
+  serviceRoles: { service: string; userId: number; role: ServiceRoleOverride }[];
+  /** 敏感接口与规则锁定 */
+  apiAcls: { service: string; apiKey: string; minRole: ApiMinRole | null; rulesLocked: boolean }[];
   svcEnvs: SvcEnvRow[];
   docs: Record<string, DocPayload>;
   /** env → service → ruleKey → 当前规则 */
@@ -50,9 +54,15 @@ export interface Db {
   mcp: (McpAuditRecord & { env: string })[];
   mcpAvailable: boolean;
   webhooks: (Webhook & { secret?: string })[];
+  /** 发布记录,新的在前;projectId / projectName 在读取时按服务当前归属补 */
+  releases: ReleaseDetail[];
+  ignores: Record<string, DiffIgnore>;
+  metricRules: MetricRule[];
+  metricAlerts: MetricAlert[];
   deliveries: WebhookDelivery[];
   tokens: TokenInfo[];
   sessionUserId: number | null;
+  authMethods: AuthMethods;
 }
 
 const now = () => Date.now();
@@ -60,9 +70,10 @@ export let db: Db = emptyDb();
 
 function emptyDb(scenario: Scenario = 'multi'): Db {
   return {
-    scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
-    comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], deliveries: [], tokens: [],
+    scenario, initialized: false, orgName: '', seq: 100, users: [], projects: [], members: [], envs: [], services: [], serviceRoles: [], apiAcls: [], svcEnvs: [], docs: {}, rules: {}, history: [], changes: [],
+    comments: [], presence: [], audit: [], mcp: [], mcpAvailable: true, webhooks: [], releases: [], ignores: {}, metricRules: [], metricAlerts: [], deliveries: [], tokens: [],
     sessionUserId: null,
+    authMethods: { localLogin: true, providers: [] },
   };
 }
 const nid = () => ++db.seq;
@@ -214,6 +225,8 @@ export function seedDemo(adminDisplay = '管理员') {
 
   db.tokens.push({ id: nid(), name: '订单服务注册', prefix: 'csapt_Ab', scope: 'REGISTER', projectId: pOrder.id, env: multi ? 'dev' : null, createdBy: '管理员', createdAt: t0 - 86400000, lastUsedAt: t0 - 30000, revoked: false });
   db.webhooks.push({ id: nid(), projectId: pOrder.id, name: '订单群通知', kind: 'WECOM', url: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=***', hasSecret: false, events: ['change.submitted', 'change.published'], enabled: true, environments: multi ? ['prod'] : [] });
+  seedReleases(multi, t0);
+  seedMetrics(multi, t0);
   db.mcp.push(
     { id: nid(), env: defaultEnvKey(), service: 'order-service', at: t0 - 600000, caller: 'ide-agent', remoteAddress: '10.0.0.8', tool: 'search_api', target: '/api/orders/create', arguments: '{"q":"订单"}', status: 200, success: true, result: '命中 3 条', durationMs: 42 },
     { id: nid(), env: defaultEnvKey(), service: 'user-service', at: t0 - 300000, caller: 'ide-agent', remoteAddress: '10.0.0.8', tool: 'try_api', target: '/api/users/profile', arguments: '{}', status: 401, success: false, result: '未登录', durationMs: 18 },
@@ -241,6 +254,38 @@ export function seedDemo(adminDisplay = '管理员') {
   }
 }
 
+function seedMetrics(multi: boolean, t0: number) {
+  const env = multi ? 'dev' : 'default';
+  db.metricRules.push({ id: nid(), name: '订单慢接口', projectId: db.projects[0].id, service: null, env: null, metric: 'P95', threshold: 500, windowMinutes: 5, minRequests: 20, enabled: true, createdBy: 'zhangsan' });
+  db.metricAlerts.push({ ruleId: db.metricRules[0].id, ruleName: '订单慢接口', metric: 'P95', threshold: 500, env, service: 'order-service', method: 'POST', path: '/api/orders', value: 812.4, since: t0 - 600_000 });
+}
+
+function seedReleases(multi: boolean, t0: number) {
+  const env = (key: string) => db.envs.find((e) => e.key === (multi ? key : 'default'))!;
+  const add = (envKey: string, service: string, ago: number, from: string, to: string, changes: ReleaseDetail['changes']) => {
+    const count = (l: string) => changes.filter((c) => !c.ignored && c.level === l).length;
+    db.releases.push({
+      id: nid(), env: env(envKey).key, envName: env(envKey).name, service, projectId: null, projectName: null, at: t0 - ago,
+      docVersion: to, previousDocVersion: from, frameworkVersion: '1.6.0', previousFrameworkVersion: '1.6.0',
+      summary: { breaking: count('breaking'), warning: count('warning'), info: count('info'), ignored: changes.filter((c) => c.ignored).length },
+      changes,
+    });
+  };
+  const ep = 'com.demo.order.OrderController.create';
+  add('dev', 'order-service', 1_800_000, '2.3.0', '2.4.0', [
+    { level: 'breaking', kind: 'field.removed', endpoint: ep, where: 'response', field: 'data.remark', message: '返回字段被删除:data.remark', old: 'String' },
+    { level: 'info', kind: 'field.added', endpoint: ep, where: 'response', field: 'data.note', message: '新增返回字段:data.note', new: 'String' },
+  ]);
+  add('dev', 'user-service', 7_200_000, '1.1.0', '1.2.0', [
+    { level: 'info', kind: 'endpoint.added', endpoint: 'com.demo.user.UserController.avatar', message: '新增接口:GET /api/users/avatar', new: 'GET /api/users/avatar' },
+  ]);
+  if (multi) {
+    add('prod', 'order-service', 86_400_000, '2.2.0', '2.3.0', [
+      { level: 'warning', kind: 'endpoint.deprecated', endpoint: ep, message: '接口被标记为废弃', old: 'NORMAL', new: 'DEPRECATED' },
+    ]);
+  }
+}
+
 // ---------- 会话 ----------
 export function currentUser(): UserRow {
   if (!db.initialized) throw new HttpErr(412, 'SETUP_REQUIRED', '系统尚未初始化');
@@ -263,8 +308,26 @@ export const visibleProjectIds = (u: UserRow): number[] =>
 export function meOf(u: UserRow) {
   return {
     id: u.id, username: u.username, displayName: u.displayName, orgRole: u.orgRole,
-    projects: db.members.filter((m) => m.userId === u.id).map((m) => ({ id: m.projectId, name: db.projects.find((p) => p.id === m.projectId)!.name, role: m.role })),
+    projects: db.members.filter((m) => m.userId === u.id).map((m) => ({
+      id: m.projectId,
+      name: db.projects.find((p) => p.id === m.projectId)!.name,
+      role: m.role,
+      maxServiceRole: db.services.filter((s) => s.projectId === m.projectId).reduce<ProjectRole>((top, s) => {
+        const o = overrideOf(s.service, u.id);
+        return o && o !== 'NONE' && ROLE_RANK[o] > ROLE_RANK[top] ? o : top;
+      }, m.role),
+    })),
   };
+}
+const ROLE_RANK: Record<ProjectRole, number> = { VIEWER: 1, DEVELOPER: 2, MAINTAINER: 3 };
+export const overrideOf = (service: string, userId: number) => db.serviceRoles.find((r) => r.service === service && r.userId === userId)?.role ?? null;
+/** 服务上的有效角色;null = 不可见 */
+export function serviceRole(u: UserRow, row: ServiceRow): ProjectRole | null {
+  if (u.orgRole === 'ADMIN') return 'MAINTAINER';
+  const member = db.members.find((m) => m.projectId === row.projectId && m.userId === u.id)?.role ?? null;
+  if (!member) return null;
+  const o = overrideOf(row.service, u.id);
+  return o === 'NONE' ? null : o ?? member;
 }
 export const publicUser = ({ password: _p, ...u }: UserRow): User => u;
 
@@ -324,6 +387,7 @@ export function serviceOut(row: ServiceRow, envKey?: string | null): ServiceInfo
   const mine = db.svcEnvs.filter((x) => x.service === row.service).sort((a, b) => db.envs.findIndex((e) => e.key === a.env) - db.envs.findIndex((e) => e.key === b.env));
   const cur = mine.find((x) => x.env === k);
   return {
+    myRole: serviceRole(currentUser(), row) ?? undefined,
     service: row.service, projectId: row.projectId, projectName: row.projectId ? db.projects.find((p) => p.id === row.projectId)?.name ?? null : null,
     baseUrl: cur?.baseUrl ?? null, docPath: cur?.docPath ?? '/csap/apidoc', language: row.language, frameworkVersion: row.frameworkVersion,
     source: cur?.source ?? mine[0]?.source ?? 'MANUAL', status: cur?.status ?? 'OFFLINE', instances: cur?.instances ?? 0, lastSeenAt: cur?.lastSeenAt ?? null, lastFetchedAt: cur?.lastFetchedAt ?? null,

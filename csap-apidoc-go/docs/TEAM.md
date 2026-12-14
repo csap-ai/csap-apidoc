@@ -57,6 +57,27 @@ reg := team.Register(ctx, team.Options{URL: u, Token: t, BaseURL: b, Service: sq
 - **注销**:`Close()` 停止心跳并发送 `POST .../services/deregister`(`{"service","instanceId"}`,2 秒超时,失败忽略)。可重复调用;从未注册成功过则不发注销。`ctx` 取消只停止心跳,不发注销。
 - **日志与令牌**:日志和错误信息会先抹掉令牌。
 
+## 接口监控(默认关闭)
+
+`Options.Metrics: true` 开启后,按"方法 + 路由模板"统计调用次数、错误数(4xx / 5xx)和耗时直方图,每分钟聚合上报一次;**不采集参数和返回内容**。协议见 [team-integration.md 的"API 监控上报"](../../docs/design/team-integration.md)。开启后还要给路由装上适配器的 `Metrics` 中间件:
+
+```go
+reg := team.Register(ctx, team.Options{URL: u, Token: t, BaseURL: b, Service: "order-service", Metrics: true})
+defer reg.Close() // 先补发还没上报的数据,再注销
+
+r.Use(ginadapter.Metrics(reg.Metrics()))                   // gin
+r.Use(chiadapter.Metrics(reg.Metrics()))                   // chi,第一个 Use
+e.Use(echoadapter.Metrics(reg.Metrics()))                  // echo,第一个 Use
+app.Use(fiberadapter.Metrics(reg.Metrics()))               // fiber,第一个 Use
+http.ListenAndServe(addr, nethttpadapter.Metrics(reg.Metrics(), mux)) // net/http
+```
+
+- 没开启时 `reg.Metrics()` 返回 nil,中间件直接放行(net/http 原样返回 `mux`)。
+- 没匹配到路由的请求、文档与 DevTools 路径(`/csap/**`、`/devtools*`、`/csap-api.html` 等)不统计。
+- 中间件放在最外层,耗时和状态码才包含其它中间件;panic 记为 5xx,照常向外传。
+- 团队版不可达时数据在内存里最多保留 60 分钟 / 5000 条,超出丢最旧的;业务请求不受影响。进程内最多统计 500 个接口,超出的并入 `* (other)`。
+- 开销(Apple M1 Max,`go test ./team -bench Observe`):每个请求约增加 75–95 ns(单线程,扣掉取两次时间的基线 60 ns),8 核同时打同一进程时约增加 210 ns;不分配内存。
+
 ## 测试
 
 `go test -race ./team` 用 `httptest` 覆盖请求路径 / 方法 / header / body、心跳间隔、注销、401 降频、服务不可达、日志无令牌。测试会把固定配置发出的请求体写到 `team/testdata/register-request.json`,用于和 Java 客户端的请求体比对(`frameworkVersion` 两边版本号不同)。

@@ -6,7 +6,7 @@
 
 - 团队版是**一个 Java 17 的可执行 jar**(也提供 Docker 镜像构建文件),内含控制台前端。
 - 它必须连接**你的服务共用的那个数据库**,并且表前缀与服务一致。不要给团队版单独建库。
-- **只支持单实例部署**(1.0、1.1 相同)。登录锁定、服务状态等放在进程内存里,起两个实例会互相看不见。
+- **只支持单实例部署**(1.0、1.1 相同)。登录锁定、服务状态等放在进程内存里,起两个实例会互相看不见。1.6 起 SSO 进行中的登录状态已存数据库(重启不丢),但这不代表支持多实例。
 - 默认端口 `8090`;默认数据库是本地文件 H2,**仅供本地体验 / 测试**。
 - 首次访问控制台,完成初始化向导(创建组织和第一个管理员)。
 
@@ -210,9 +210,14 @@ csap:
 | `sync.history-seconds` | `10` | 检查"服务侧直接修改"的间隔(秒) |
 | `sync.settle-millis` | `3000` | 只处理写入超过这个时间的修改记录,避免并发事务漏记 |
 | `audit.retention-days` | `0` | 审计保留天数,`0` = 永久保留 |
+| `releases.keep-per-service` | `200` | (1.6)发布记录:每个环境、每个服务保留的文档快照数,见 [管理员手册](admin-guide.md#破坏性变更告警16) |
 | `trusted-proxies` | 空列表 | 信任其 `X-Forwarded-For` 的代理 IP 或 CIDR。不配置则审计里的 IP 是直连来源 |
 | `heartbeat-seconds` | `30` | 注册接口返回给服务的心跳周期(秒);3 个周期没有心跳视为实例离线 |
 | `session-hours` | `12` | 登录会话的滑动过期时间(小时) |
+| `auth.local-login` | `true` | (1.6)`false` = 关闭本地密码登录,见 [单点登录](sso.md) |
+| `auth.emergency-admins` | 空列表 | (1.6)关闭本地登录后仍可用密码登录的管理员;空 = 任何管理员 |
+| `auth.oidc.providers` | 空列表 | (1.6)OIDC 提供方,字段见 [单点登录](sso.md#配置) |
+| `auth.oidc.max-session-hours` | `12` | (1.6)SSO 会话最长时间(小时),到点重新登录 |
 | `webhook.retry-delay-seconds` | `10, 60, 300` | Webhook 失败后的重试间隔(秒),列表长度即重试次数 |
 | `environments` | 空列表 | (1.1)环境定义,空 = 单环境 `default`。字段和写法见 [多环境与推广](environments.md#配置环境) |
 | `presence.ttl-seconds` | `90` | (1.1)"编辑中"提示多久没续上视为离开(秒) |
@@ -333,9 +338,11 @@ docker run -d --name csap-team -p 8090:8090 \
 
 1. **先备份数据库**(见下节)。
 2. 停止旧进程,替换 jar(或换新镜像),启动。
-3. 启动时缺表建表;表版本落后时(`csap_team_setting` 的 `schema.version`,1.0 为 `1`,1.1 为 `2`)自动执行增量升级脚本和数据迁移,成功后写入新版本。
+3. 启动时缺表建表;表版本落后时(`csap_team_setting` 的 `schema.version`,1.0 为 `1`,1.1 为 `2`,1.6 为 `3`)自动执行增量升级脚本和数据迁移,成功后写入新版本。
 4. `create-tables=false` 时不会自动升级,启动失败并提示手工执行升级脚本。
 5. 版本之间如有表结构变更,会在对应版本的发布说明里提供增量脚本和步骤。
+
+**→ 1.6**:表版本从 `2` 升到 `3`,只新增十一张表(发布记录 `csap_team_doc_snapshot`、`csap_team_diff_ignore`;细粒度权限 `csap_team_service_role`、`csap_team_api_acl`;单点登录 `csap_team_oidc_identity`、`csap_team_oidc_grant`、`csap_team_oidc_state`;接口监控 `csap_team_metric_minute`、`csap_team_metric_hour`、`csap_team_metric_rule`、`csap_team_metric_alert`),不改已有的表。`create-tables=false` 时先备份,再由 DBA 执行 `META-INF/csap-team/schema/upgrade/3/{dialect}.sql`(源码仓库里在 `server/src/main/resources/META-INF/csap-team/schema/upgrade/3/`);从 1.0 直接升级要先执行 `upgrade/2/`,再执行 `upgrade/3/`。发布记录从升级后开始积累,每个服务第一次拉到的文档是基线。达梦、人大金仓的脚本未在真实库验证。
 
 **1.0 → 1.1** 的完整步骤、自动迁移内容、手工升级、审计导出格式变化和回退见 [升级指南](upgrade-1.1.md)。升级时 1.1 会给已有审计封存哈希链,审计很多时启动会多花一些时间。
 

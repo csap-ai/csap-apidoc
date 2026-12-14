@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, Col, Empty, Form, Input, Modal, Row, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
 import { message } from '@/utils/notify';
 import { ruleApi, serviceApi } from '@/api/endpoints';
-import type { RuleHistory, RuleListItem } from '@/api/types';
+import type { RuleHistory, RuleListItem, ServiceInfo } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
 import { useEnv } from '@/env/EnvContext';
-import { canWrite } from '@/auth/permissions';
+import { canWriteService, isServiceMaintainer } from '@/auth/permissions';
 import { GuardedButton, PageTitle } from '@/components/common';
 import { OpenChangesNotice, PresenceNotice } from '@/components/PresenceNotice';
 import DiffView, { CodeBlock } from '@/components/DiffView';
@@ -24,7 +24,8 @@ export default function Rules() {
   const { env } = useEnv();
   const services = useLoad(() => serviceApi.list({ env }), [env]);
   const list = useLoad(() => ruleApi.list(service!, env), [service, env], { skip: !service });
-  const project = services.data?.find((s) => s.service === service)?.projectId ?? null;
+  const info = services.data?.find((s) => s.service === service);
+  const locked = !!list.data?.items.find((r) => r.ruleKey === key)?.rulesLocked;
 
   return (
     <>
@@ -57,14 +58,20 @@ export default function Rules() {
                 rowClassName={(r) => (r.ruleKey === key ? 'ant-table-row-selected' : '')}
                 onRow={(r) => ({ onClick: () => setSp((p) => { const n = new URLSearchParams(p); n.set('key', r.ruleKey); return n; }), style: { cursor: 'pointer' } })}
                 columns={[
-                  { title: t('rules.keys'), dataIndex: 'ruleKey', ellipsis: true, render: (k: string) => <span className="mono">{k.split('.').slice(-2).join('.')}</span> },
+                  { title: t('rules.keys'), dataIndex: 'ruleKey', ellipsis: true, render: (k: string, r) => (
+                    <>
+                      <span className="mono">{k.split('.').slice(-2).join('.')}</span>
+                      {r.minRole && <Tag color="red" style={{ marginLeft: 6 }}>{t('perm.sensitive')}</Tag>}
+                      {r.rulesLocked && <Tag color="gold" style={{ marginLeft: 6 }}>{t('perm.lockedTag')}</Tag>}
+                    </>
+                  ) },
                   { title: t('rules.version'), dataIndex: 'version', width: 70, render: (v: number) => <Tag>v{v}</Tag> },
                 ]}
               />
             </Card>
           </Col>
           <Col xs={24} lg={15}>
-            {key ? <RuleDetail key={`${service}|${key}|${env ?? ''}`} service={service} ruleKey={key} projectId={project} onChanged={list.reload} /> : <Empty description={t('rules.keys')} />}
+            {key ? <RuleDetail key={`${service}|${key}|${env ?? ''}`} service={service} ruleKey={key} info={info} locked={locked} onChanged={list.reload} /> : <Empty description={t('rules.keys')} />}
           </Col>
         </Row>
       )}
@@ -72,7 +79,7 @@ export default function Rules() {
   );
 }
 
-function RuleDetail({ service, ruleKey, projectId }: { service: string; ruleKey: string; projectId: number | null; onChanged: () => void }) {
+function RuleDetail({ service, ruleKey, info, locked }: { service: string; ruleKey: string; info?: ServiceInfo; locked: boolean; onChanged: () => void }) {
   const { me } = useAuth();
   const navigate = useNavigate();
   const { env, defaultKey, current } = useEnv();
@@ -81,8 +88,9 @@ function RuleDetail({ service, ruleKey, projectId }: { service: string; ruleKey:
   const [rb, setRb] = useState<RuleHistory | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const write = canWrite(me, projectId) && !current?.readOnly;
-  const writeReason = current?.readOnly ? t('env.readOnlyReason') : undefined;
+  const lockedOut = locked && !isServiceMaintainer(me, info);
+  const write = canWriteService(me, info) && !lockedOut && !current?.readOnly;
+  const writeReason = current?.readOnly ? t('env.readOnlyReason') : lockedOut ? t('rules.lockedReason') : undefined;
 
   const doRollback = async () => {
     if (!rb) return;

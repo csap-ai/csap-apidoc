@@ -13,6 +13,8 @@ import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -23,6 +25,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 import ai.csap.apidoc.team.TeamRegistrar;
+import ai.csap.apidoc.team.metrics.JakartaMetricsFilter;
+import ai.csap.apidoc.team.metrics.MetricsCollector;
+import ai.csap.apidoc.team.metrics.MetricsFilter;
+import ai.csap.apidoc.team.metrics.MetricsReporter;
 
 /**
  * 向团队版注册服务的自动配置。默认关闭,{@code csap.apidoc.team.enabled=true} 且配置了 {@code url} 时生效。
@@ -42,8 +48,46 @@ public class TeamAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    public TeamRegistrationStarter csapTeamRegistrationStarter(TeamProperties properties, Environment environment) {
-        return new TeamRegistrationStarter(properties, environment, TeamAutoConfiguration::firstNonLoopbackIpv4);
+    public TeamRegistrationStarter csapTeamRegistrationStarter(TeamProperties properties, Environment environment,
+                                                               ObjectProvider<MetricsCollector> collector) {
+        TeamRegistrationStarter starter = new TeamRegistrationStarter(properties, environment,
+                TeamAutoConfiguration::firstNonLoopbackIpv4);
+        starter.setMetricsCollector(collector.getIfAvailable());
+        return starter;
+    }
+
+    /**
+     * 接口监控:默认关闭;关闭时不创建过滤器,请求路径上没有任何额外代码。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(prefix = TeamProperties.PREFIX, name = "metrics.enabled", havingValue = "true")
+    static class MetricsConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        MetricsCollector csapTeamMetricsCollector() {
+            return new MetricsCollector();
+        }
+
+        /** Spring Boot 2 */
+        @Configuration(proxyBeanMethods = false)
+        @ConditionalOnClass(name = "javax.servlet.Filter")
+        static class Javax {
+            @Bean
+            MetricsFilter csapTeamMetricsFilter(MetricsCollector collector) {
+                return new MetricsFilter(collector);
+            }
+        }
+
+        /** Spring Boot 3 */
+        @Configuration(proxyBeanMethods = false)
+        @ConditionalOnClass(name = "jakarta.servlet.Filter")
+        static class Jakarta {
+            @Bean
+            JakartaMetricsFilter csapTeamJakartaMetricsFilter(MetricsCollector collector) {
+                return new JakartaMetricsFilter(collector);
+            }
+        }
     }
 
     /**
@@ -56,12 +100,18 @@ public class TeamAutoConfiguration {
         private final Environment environment;
         private final Supplier<String> localAddress;
         private volatile TeamRegistrar registrar;
+        private MetricsCollector metricsCollector;
+        private volatile MetricsReporter reporter;
 
         public TeamRegistrationStarter(TeamProperties properties, Environment environment,
                                        Supplier<String> localAddress) {
             this.properties = properties;
             this.environment = environment;
             this.localAddress = localAddress;
+        }
+
+        void setMetricsCollector(MetricsCollector collector) {
+            this.metricsCollector = collector;
         }
 
         @Override
@@ -76,12 +126,22 @@ public class TeamAutoConfiguration {
                 registrar = create(event.getWebServer().getPort());
                 if (registrar != null) {
                     registrar.start();
+                    startMetrics(registrar);
                 }
             } catch (RuntimeException e) {
                 // 注册相关的任何问题都不能影响应用启动
                 LOG.warn("csap-apidoc 团队版注册未启动: {}", e.getMessage());
                 registrar = null;
             }
+        }
+
+        private void startMetrics(TeamRegistrar r) {
+            if (metricsCollector == null) {
+                return;
+            }
+            reporter = new MetricsReporter(metricsCollector, TeamRegistrar.stripTrailingSlash(properties.getUrl()),
+                    properties.getToken(), r.getRegistration().getService(), r.getRegistration().getInstanceId());
+            reporter.start();
         }
 
         TeamRegistrar create(int port) {
@@ -164,6 +224,11 @@ public class TeamAutoConfiguration {
 
         @Override
         public void close() {
+            // 先补发监控数据,再注销
+            MetricsReporter m = reporter;
+            if (m != null) {
+                m.close();
+            }
             TeamRegistrar r = registrar;
             if (r != null) {
                 r.close();

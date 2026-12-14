@@ -102,7 +102,7 @@ func TestResponseFilter(t *testing.T) {
 		!strings.Contains(body, `"name":"7"`) || !strings.Contains(body, `"code":"0"`) {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
-	if rec := do(mux, "GET", "/api/noct", ""); strings.Contains(rec.Body.String(), `"b"`) {
+	if rec := do(mux, "GET", "/api/noct", ""); strings.Contains(rec.Body.String(), `"b"`) || !strings.Contains(rec.Body.String(), `"a":1`) {
 		t.Fatalf("no content-type: %s", rec.Body.String())
 	}
 	if rec := do(mux, "GET", "/api/raw", ""); rec.Body.String() != "not json" {

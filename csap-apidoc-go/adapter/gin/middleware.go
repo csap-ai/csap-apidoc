@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -29,7 +30,16 @@ func ResponseFilter(doc *apidoc.Doc) gin.HandlerFunc {
 		}
 		bw := &bufferWriter{ResponseWriter: c.Writer, status: http.StatusOK}
 		c.Writer = bw
+		done := false
+		defer func() {
+			// handler panic 时换回真正的 Writer 再让 panic 继续往外走(不 recover,保留原始堆栈),
+			// 这样装在前面的 gin.Recovery() 写的 500 能真正发出去,而不是写进缓冲后丢掉(以前会变成 200 空内容)。
+			if !done {
+				c.Writer = bw.ResponseWriter
+			}
+		}()
 		c.Next()
+		done = true
 		c.Writer = bw.ResponseWriter
 		mask := ep.ResponseMask
 		if !doc.ShouldFilter(c.Request, bw.status) || !doc.ShouldFilterBody(c.Request, bw.status, bw.buf.Bytes()) {
@@ -90,7 +100,10 @@ func (w *bufferWriter) Flush() {}
 func (w *bufferWriter) flushTo(mask *filter.Node) {
 	out := w.buf.Bytes()
 	ct, _, _ := mime.ParseMediaType(w.Header().Get("Content-Type"))
-	if mask != nil && (ct == "application/json" || (len(ct) > 5 && ct[len(ct)-5:] == "+json")) {
+	if ct == "" && len(out) > 0 {
+		ct, _, _ = mime.ParseMediaType(http.DetectContentType(out))
+	}
+	if mask != nil && (ct == "application/json" || strings.HasSuffix(ct, "+json") || (ct == "text/plain" && looksJSON(out))) {
 		if pruned, err := filter.Prune(out, mask); err == nil {
 			out = pruned
 		} else {
@@ -108,4 +121,10 @@ func (w *bufferWriter) flushTo(mask *filter.Node) {
 	}
 	w.ResponseWriter.WriteHeader(w.status)
 	_, _ = w.ResponseWriter.Write(out)
+}
+
+// looksJSON:handler 没设 Content-Type 时,DetectContentType 对 JSON 只会给出 text/plain。
+func looksJSON(b []byte) bool {
+	b = bytes.TrimSpace(b)
+	return len(b) > 0 && (b[0] == '{' || b[0] == '[')
 }

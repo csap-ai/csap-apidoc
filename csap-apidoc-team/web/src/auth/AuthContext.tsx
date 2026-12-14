@@ -92,11 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    let providerUrl: string | undefined;
     try {
-      await authApi.logout();
+      providerUrl = (await authApi.logout())?.logoutUrl;
     } finally {
       setMe(null);
-      navigate('/login', { replace: true });
+      if (providerUrl && /^https?:\/\//.test(providerUrl)) window.location.assign(providerUrl);
+      else navigate('/login', { replace: true });
     }
   }, [navigate]);
 

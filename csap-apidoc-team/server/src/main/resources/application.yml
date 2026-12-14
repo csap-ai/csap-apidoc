@@ -33,6 +33,11 @@ csap:
       checkpoint-cron: "0 5 0 * * *"   # audit.checkpoint 事件(服务器时区),订阅了才发
     presence:
       ttl-seconds: 90                  # 编辑中提示:这么久没续上视为离开
+    releases:
+      keep-per-service: 200            # 发布记录:每个环境、每个服务保留的文档快照数
+    metrics:
+      minute-retention-days: 7         # 接口监控:分钟数据保留天数
+      hour-retention-days: 90          # 接口监控:小时数据保留天数
     # 环境(开发 / 测试 / 生产)。不配置 = 只有一个环境 default,用上面的主数据源和 rule-table-prefix。
     # 环境只在这里定义;数据库连接和密码不进团队版的表、不出现在界面和接口里。顺序即展示顺序和推广方向,第一个是默认环境。
     # environments:

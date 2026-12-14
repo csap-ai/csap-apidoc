@@ -1,6 +1,6 @@
 ---
 name: csap-apidoc
-description: 为项目接入和维护 CSAP Apidoc(多语言的运行时 API 文档框架,服务启动即生成接口文档,页面 /csap-api.html)。当前覆盖 Java(Spring Boot 2/3,Maven 坐标 ai.csap.apidoc / ai.csap.apidoc.boot)和 Go(gin、net/http,模块 github.com/csap-ai/csap-apidoc/csap-apidoc-go),后续语言陆续加入。能做:添加依赖并开启(Java 的 @EnableApidoc;Go 的 go get、apidoc.New、apidoc.Op)、写注解(Java 的 @Api/@ApiOperation/@ApiModel/@ApiModelProperty)或结构体标签(Go 的 doc、doc_required、doc_force 等)、按接口选择显示字段(forceReq/forceRep、YAML 规则 *-method-field.yaml,两种语言共用同一种规则文件)、运行时返回字段过滤与请求参数校验、DevTools 后台、读取 /csap/apidoc 文档数据、开启内嵌 MCP 端点 /csap/mcp 并通过 MCP 工具查询和调试接口(Java 1.3.0 起;Go 暂无)。当用户提到 CSAP Apidoc、csap-apidoc、csap-apidoc-go、csap-api.html、method-field.yaml、@EnableApidoc、apidoc.Op、apidoc.New、csap.apidoc.mcp、/csap/mcp,或要给使用这些的 Java / Go 项目加接口文档、改字段显示、排查"文档里看不到字段/接口"时使用。Use for integrating or maintaining CSAP Apidoc (a multi-language runtime API documentation framework; Java / Spring Boot and Go / gin, net/http today) in a project.
+description: 为项目接入和维护 CSAP Apidoc(多语言的运行时 API 文档框架,服务启动即生成接口文档,页面 /csap-api.html)。当前覆盖 Java(Spring Boot 2/3,Maven 坐标 ai.csap.apidoc / ai.csap.apidoc.boot)和 Go(gin、net/http、echo、chi、fiber,模块 github.com/csap-ai/csap-apidoc/csap-apidoc-go),后续语言陆续加入。能做:添加依赖并开启(Java 的 @EnableApidoc;Go 的 go get、apidoc.New、apidoc.Op)、写注解(Java 的 @Api/@ApiOperation/@ApiModel/@ApiModelProperty)或结构体标签(Go 的 doc、doc_required、doc_force 等)、按接口选择显示字段(forceReq/forceRep、YAML 规则 *-method-field.yaml,两种语言共用同一种规则文件)、运行时返回字段过滤与请求参数校验、DevTools 后台、读取 /csap/apidoc 文档数据、开启内嵌 MCP 端点 /csap/mcp 并通过 MCP 工具查询和调试接口(Java 1.3.0 起;Go 暂无)。当用户提到 CSAP Apidoc、csap-apidoc、csap-apidoc-go、csap-api.html、method-field.yaml、@EnableApidoc、apidoc.Op、apidoc.New、csap.apidoc.mcp、/csap/mcp,或要给使用这些的 Java / Go 项目加接口文档、改字段显示、排查"文档里看不到字段/接口"时使用。Use for integrating or maintaining CSAP Apidoc (a multi-language runtime API documentation framework; Java / Spring Boot and Go / gin, net/http, echo, chi, fiber today) in a project.
 ---
 
 # CSAP Apidoc
@@ -9,8 +9,8 @@ CSAP Apidoc 是**多语言的运行时 API 文档框架**:服务启动时从代�
 
 | 语言 | 当前版本 | 框架 | 详细写法 |
 |---|---|---|---|
-| Java | 1.5.1 | Spring Boot 2.x / 3.x | [references/java.md](references/java.md) |
-| Go | v0.3.1 | gin、net/http | [references/go.md](references/go.md) |
+| Java | 1.6.0 | Spring Boot 2.x / 3.x | [references/java.md](references/java.md) |
+| Go | v1.6.0 | gin、net/http、echo、chi、fiber | [references/go.md](references/go.md) |
 | 其他语言 | 规划中 | | 见官网路线图,目前没有可用实现 |
 
 两种语言**共用**:文档数据协议(`/csap/apidoc*` 的 JSON)、文档页面 `/csap-api.html`、DevTools 前端、YAML 字段规则文件格式([references/yaml-rules.md](references/yaml-rules.md))。**接入方式、注解 / 标签、配置各不相同**,不要把一种语言的写法套到另一种上。
@@ -20,7 +20,7 @@ CSAP Apidoc 是**多语言的运行时 API 文档框架**:服务启动时从代�
 | 看到什么 | 语言 |
 |---|---|
 | `pom.xml` / `build.gradle`、Spring Boot、`@RestController` | Java → 读 [references/java.md](references/java.md) |
-| `go.mod`、gin 或 `http.ServeMux`、`gin.Engine` | Go → 读 [references/go.md](references/go.md) |
+| `go.mod`、gin / echo / chi / fiber 或 `http.ServeMux` | Go → 读 [references/go.md](references/go.md) |
 | 其他语言 | 目前没有实现,如实告知,不要编造接入方式;指向官网路线图 |
 
 再看是否已经接入:Java 找 `ai.csap.apidoc` 依赖和 `@EnableApidoc`;Go 找 `csap-apidoc-go` 依赖和 `apidoc.New`。已有接入时沿用项目现有的策略和写法。一个仓库里同时有 Java 和 Go 服务时,各自按各自的语言处理,规则文件格式相同。

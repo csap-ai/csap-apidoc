@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,12 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
 import ai.csap.apidoc.team.audit.AuditService;
 import ai.csap.apidoc.team.auth.Access;
 import ai.csap.apidoc.team.auth.Role;
-import ai.csap.apidoc.team.auth.SessionUser;
 import ai.csap.apidoc.team.common.ApiException;
 import ai.csap.apidoc.team.db.Db;
 import ai.csap.apidoc.team.docs.DocsService;
 import ai.csap.apidoc.team.env.Env;
 import ai.csap.apidoc.team.env.Environments;
+import ai.csap.apidoc.team.metrics.MetricsService;
+import ai.csap.apidoc.team.perm.Scope;
+import ai.csap.apidoc.team.release.ReleaseService;
 
 @RestController
 @RequestMapping("/api/v1/services")
@@ -36,15 +37,20 @@ public class ServiceController {
     private final Access access;
     private final AuditService audit;
     private final Environments environments;
+    private final ReleaseService releases;
+    private final MetricsService metrics;
 
     public ServiceController(ServiceService services, DocsService docs, Db db, Access access, AuditService audit,
-                             Environments environments) {
+                             Environments environments, ReleaseService releases,
+                             MetricsService metrics) {
         this.services = services;
         this.docs = docs;
         this.db = db;
         this.access = access;
         this.audit = audit;
         this.environments = environments;
+        this.releases = releases;
+        this.metrics = metrics;
     }
 
     private Map<String, Object> envMap(ServiceService.EnvRow e, long now) {
@@ -92,7 +98,15 @@ public class ServiceController {
     }
 
     private Map<String, Object> one(String service, Env env) {
-        return toMap(services.get(service), services.envRows(service), env, projectNames(), System.currentTimeMillis());
+        Map<String, Object> m = toMap(services.get(service), services.envRows(service), env, projectNames(),
+                System.currentTimeMillis());
+        m.put("myRole", roleName(access.scope(), service));
+        return m;
+    }
+
+    private static String roleName(Scope scope, String service) {
+        Role r = scope.role(service);
+        return r == null ? null : r.name();
     }
 
     private Map<Long, String> projectNames() {
@@ -107,9 +121,8 @@ public class ServiceController {
     public List<Map<String, Object>> list(@RequestParam(required = false) Long projectId,
                                           @RequestParam(required = false) Boolean unassigned,
                                           @RequestParam(required = false) String env) {
-        SessionUser u = access.user();
         Env e = environments.require(env);
-        Set<Long> visible = access.projectsWith(u, Role.VIEWER);
+        Scope scope = access.scope();
         Map<Long, String> names = projectNames();
         Map<String, List<ServiceService.EnvRow>> byService = new java.util.HashMap<>();
         for (ServiceService.EnvRow er : services.allEnvRows()) {
@@ -118,7 +131,7 @@ public class ServiceController {
         long now = System.currentTimeMillis();
         List<Map<String, Object>> out = new ArrayList<>();
         for (ServiceService.Row r : services.all()) {
-            if (visible != null && (r.projectId() == null || !visible.contains(r.projectId()))) {
+            if (!scope.admin() && !scope.canView(r.service())) {
                 continue;
             }
             if (projectId != null && !projectId.equals(r.projectId())) {
@@ -127,7 +140,9 @@ public class ServiceController {
             if (Boolean.TRUE.equals(unassigned) && r.projectId() != null) {
                 continue;
             }
-            out.add(toMap(r, byService.getOrDefault(r.service(), List.of()), e, names, now));
+            Map<String, Object> m = toMap(r, byService.getOrDefault(r.service(), List.of()), e, names, now);
+            m.put("myRole", roleName(scope, r.service()));
+            out.add(m);
         }
         return out;
     }
@@ -139,7 +154,9 @@ public class ServiceController {
         ServiceService.Row existing = services.get(name);
         Long projectId = existing != null ? existing.projectId()
                 : (body.get("projectId") instanceof Number n ? n.longValue() : null);
-        if (projectId == null) {
+        if (existing != null) {
+            authorize(existing);
+        } else if (projectId == null) {
             access.admin();
         } else {
             access.requireRole(projectId, Role.MAINTAINER);
@@ -207,10 +224,14 @@ public class ServiceController {
             Env e = environments.require(env);
             services.deleteEnv(service, e.key());
             docs.forget(e.key(), service);
+            releases.deleteEnv(e.key(), service);
+            metrics.deleteEnv(e.key(), service);
             audit.log("service.delete").project(r.projectId()).env(e.key()).service(service).save();
         } else {
             services.delete(service);
             docs.forgetAll(service);
+            releases.deleteService(service);
+            metrics.deleteService(service);
             audit.log("service.delete").project(r.projectId()).service(service).save();
         }
         return new LinkedHashMap<>();
@@ -224,11 +245,12 @@ public class ServiceController {
         return r;
     }
 
+    /** 按有效角色:看不到的服务当作不存在。 */
     private void authorize(ServiceService.Row r) {
         if (r.projectId() == null) {
             access.admin();
         } else {
-            access.requireRole(r.projectId(), Role.MAINTAINER);
+            access.requireServiceRole(r.service(), Role.MAINTAINER);
         }
     }
 

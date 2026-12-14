@@ -5,7 +5,7 @@
     <parent>
         <groupId>ai.csap.apidoc</groupId>
         <artifactId>csap-apidoc-build</artifactId>
-        <version>1.5.1</version>
+        <version>1.6.0</version>
         <relativePath>../csap-apidoc-build</relativePath>
     </parent>
 
@@ -52,6 +52,28 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <!-- 接口监控过滤器:javax(Spring Boot 2)和 jakarta(Spring Boot 3)各一份,都只在编译时需要,运行时用应用自带的。
+             jakarta.servlet 的类取自 tomcat-embed-core 10 -->
+        <dependency>
+            <groupId>javax.servlet</groupId>
+            <artifactId>javax.servlet-api</artifactId>
+            <version>4.0.1</version>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-core</artifactId>
+            <version>10.1.31</version>
+            <scope>provided</scope>
+            <optional>true</optional>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.tomcat</groupId>
+                    <artifactId>tomcat-annotations-api</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 </project>

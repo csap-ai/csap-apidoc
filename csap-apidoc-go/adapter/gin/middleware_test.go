@@ -217,3 +217,56 @@ func TestResponseFilterBody(t *testing.T) {
 		t.Fatalf("both true: %s", got)
 	}
 }
+
+// gin.Recovery() 装在 ResponseFilter 前面或后面,有返回规则的接口 panic 都要返回 500(以前装在前面时是 200 空内容)。
+func TestResponseFilterPanicWithRecovery(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for i, order := range [][2]bool{{true, false}, {false, true}} {
+		mem := strategy.NewMemory(strategy.Rules{"U.boom": {Response: map[string]strategy.FieldRule{"data.id": {Include: model.Bool(true)}}}})
+		doc := apidoc.New(apidoc.Options{Strategies: []strategy.Strategy{mem}, Wrapper: &apidoc.Wrapper{Type: result{}}})
+		r := gin.New()
+		if order[0] {
+			r.Use(gin.Recovery(), ResponseFilter(doc))
+		} else {
+			r.Use(ResponseFilter(doc), gin.Recovery())
+		}
+		g := Mount(r, doc)
+		g.GET("/boom", apidoc.Op("U", "boom").Resp(user{}), func(c *gin.Context) {
+			c.Header("X-Partial", "1")
+			panic("boom")
+		})
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest("GET", "/boom", nil))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("order %d: status %d, want 500", i, rec.Code)
+		}
+	}
+}
+
+// handler 没设 Content-Type 的 JSON 也要过滤(与 net/http、echo、chi、fiber 一致)。
+func TestResponseFilterSniffsJSON(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	mem := strategy.NewMemory(strategy.Rules{"U.noct": {Response: map[string]strategy.FieldRule{"a": {Include: model.Bool(true)}}}})
+	doc := apidoc.New(apidoc.Options{Strategies: []strategy.Strategy{mem}})
+	r := gin.New()
+	r.Use(ResponseFilter(doc))
+	g := Mount(r, doc)
+	g.GET("/noct", apidoc.Op("U", "noct").NoWrap().Resp(map[string]int{}), func(c *gin.Context) {
+		c.Status(200)
+		_, _ = c.Writer.Write([]byte(`{"a":1,"b":2}`))
+	})
+	g.GET("/text", apidoc.Op("U", "text").NoWrap().Resp(map[string]int{}), func(c *gin.Context) {
+		c.Status(200)
+		_, _ = c.Writer.Write([]byte(`plain {"b":2}`))
+	})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("GET", "/noct", nil))
+	if body := rec.Body.String(); body != `{"a":1}` {
+		t.Fatalf("no content-type: %s", body)
+	}
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("GET", "/text", nil))
+	if body := rec.Body.String(); body != `plain {"b":2}` {
+		t.Fatalf("plain text must pass through: %s", body)
+	}
+}

@@ -24,7 +24,7 @@ import ai.csap.apidoc.team.support.Api;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * 契约 7:1.0(schema 版本 1)的库启动 1.1 自动升级到版本 2。子类在 Spring 上下文启动之前,
+ * 契约 7:1.0(schema 版本 1)的库启动新版本自动升级(1 → 2 → 3)。子类在 Spring 上下文启动之前,
  * 用 1.0 的建表脚本(src/test/resources/schema-1.0)和样例数据准备好库;H2、MySQL 8、PostgreSQL 16 各跑一遍。
  */
 public abstract class UpgradeTests extends AbstractIT {
@@ -100,8 +100,8 @@ public abstract class UpgradeTests extends AbstractIT {
     }
 
     @Test
-    void version1DatabaseIsUpgradedToVersion2OnStartup() {
-        assertEquals("2", jdbc.queryForObject("SELECT setting_value FROM csap_team_setting WHERE name = 'schema.version'", String.class));
+    void version1DatabaseIsUpgradedToVersion3OnStartup() {
+        assertEquals("3", jdbc.queryForObject("SELECT setting_value FROM csap_team_setting WHERE name = 'schema.version'", String.class));
         assertEquals("旧组织", jdbc.queryForObject("SELECT setting_value FROM csap_team_setting WHERE name = 'org.name'", String.class), "原有设置保留");
 
         // 新表、新列
@@ -110,6 +110,9 @@ public abstract class UpgradeTests extends AbstractIT {
         jdbc.queryForList("SELECT env_key FROM csap_team_token");
         jdbc.queryForList("SELECT env_keys FROM csap_team_webhook");
         jdbc.queryForList("SELECT env_key, source_env FROM csap_team_change");
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM csap_team_doc_snapshot", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM csap_team_diff_ignore", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM csap_team_oidc_state", Integer.class));
 
         // 2. 服务地址 -> csap_team_service_env(默认环境 default);project_service 的列保留
         Map<String, Object> reg = jdbc.queryForMap("SELECT * FROM csap_team_service_env WHERE service = 'old-registered'");

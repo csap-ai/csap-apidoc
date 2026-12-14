@@ -1,9 +1,9 @@
 import { Suspense, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Spin, Button, Dropdown, Layout, Menu, Space, Tooltip } from 'antd';
-import { AuditOutlined, BulbFilled, BulbOutlined, FileTextOutlined, FormOutlined, SettingOutlined, UserOutlined, ApiOutlined, SwapOutlined } from '@ant-design/icons';
+import { AuditOutlined, BulbFilled, BulbOutlined, FileTextOutlined, FormOutlined, SettingOutlined, UserOutlined, ApiOutlined, SwapOutlined, HistoryOutlined, LineChartOutlined } from '@ant-design/icons';
 import { useAuth } from '@/auth/AuthContext';
-import { canManageProject, canViewAudit } from '@/auth/permissions';
+import { canManagePermissions, canViewAudit } from '@/auth/permissions';
 import { useThemeMode } from '@/theme';
 import { EnvProvider, useEnv } from '@/env/EnvContext';
 import EnvSwitcher, { EnvBanner } from '@/components/EnvSwitcher';
@@ -31,9 +31,11 @@ function Shell() {
     { key: '/docs', icon: <ApiOutlined />, label: <Link to="/docs">{t('nav.docs')}</Link> },
     { key: '/rules', icon: <FileTextOutlined />, label: <Link to="/rules">{t('nav.rules')}</Link> },
     { key: '/changes', icon: <FormOutlined />, label: <Link to="/changes">{t('nav.changes')}</Link> },
+    { key: '/releases', icon: <HistoryOutlined />, label: <Link to="/releases">{t('nav.releases')}</Link> },
+    { key: '/monitor', icon: <LineChartOutlined />, label: <Link to="/monitor">{t('nav.monitor')}</Link> },
     ...(multi ? [{ key: '/envs', icon: <SwapOutlined />, label: <Link to="/envs">{t('nav.envs')}</Link> }] : []),
     ...(canViewAudit(me) ? [{ key: '/audit', icon: <AuditOutlined />, label: <Link to="/audit">{t('nav.audit')}</Link> }] : []),
-    ...(canManageProject(me) ? [{ key: '/admin', icon: <SettingOutlined />, label: <Link to="/admin">{t('nav.admin')}</Link> }] : []),
+    ...(canManagePermissions(me) ? [{ key: '/admin', icon: <SettingOutlined />, label: <Link to="/admin">{t('nav.admin')}</Link> }] : []),
   ];
   const selected = '/' + (loc.pathname.split('/')[1] || 'docs');
 
@@ -55,7 +57,7 @@ function Shell() {
             <Dropdown
               menu={{
                 items: [
-                  { key: 'pwd', label: t('nav.password'), onClick: () => navigate('/password') },
+                  ...(me?.hasPassword === false ? [] : [{ key: 'pwd', label: t('nav.password'), onClick: () => navigate('/password') }]),
                   { key: 'out', label: t('nav.logout'), onClick: () => void logout() },
                 ],
               }}

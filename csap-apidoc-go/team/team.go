@@ -65,6 +65,9 @@ type Options struct {
 	HTTPClient *http.Client
 	// Logger 可选,默认 slog.Default()。
 	Logger *slog.Logger
+	// Metrics 开启接口监控:按接口统计调用次数、错误数和耗时,每分钟上报团队版(1.6 及以上)。
+	// 默认关闭;不采集参数和返回内容。开启后把 Registration.Metrics() 交给适配器的 Metrics 中间件。
+	Metrics bool
 
 	timing *timing // 仅测试用:缩短时间单位
 }
@@ -83,6 +86,7 @@ type Registration struct {
 
 	cancel context.CancelFunc
 	done   chan struct{}
+	rep    *reporter // 开启接口监控时非 nil
 
 	mu         sync.Mutex
 	closed     bool
@@ -172,8 +176,21 @@ func Register(ctx context.Context, opts Options) (r *Registration) {
 		url: teamURL, token: token, log: log, cli: cli, tm: tm,
 		cancel: cancel, done: make(chan struct{}),
 	}
+	if opts.Metrics {
+		r.rep = newReporter(r, newMetrics(time.Now))
+		go r.rep.loop(runCtx)
+		log.Info("csap-apidoc 接口监控已开启,每分钟上报到团队版", "service", service, "instanceId", instanceID)
+	}
 	go r.loop(runCtx)
 	return r
+}
+
+// Metrics 返回接口监控收集器;没开启监控(或没启用注册)时返回 nil,适配器可以直接传入。
+func (r *Registration) Metrics() *Metrics {
+	if r == nil || r.rep == nil {
+		return nil
+	}
+	return r.rep.m
 }
 
 // Close 停止心跳,并在注册成功过的前提下发送一次注销(2 秒超时,失败忽略)。可重复调用。
@@ -192,6 +209,10 @@ func (r *Registration) Close() {
 
 	r.cancel()
 	<-r.done // 进行中的请求已被取消,很快返回
+	if r.rep != nil {
+		<-r.rep.done
+		r.rep.close() // 先补发监控数据,再注销
+	}
 
 	r.mu.Lock()
 	registered := r.registered || r.firstInFlight

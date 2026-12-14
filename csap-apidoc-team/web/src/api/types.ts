@@ -8,7 +8,50 @@ export interface Me {
   username: string;
   displayName: string;
   orgRole: OrgRole;
-  projects: { id: number; name: string; role: ProjectRole }[];
+  /** 当前会话的登录方式:password 或 oidc:{提供方} */
+  loginMethod?: string;
+  /** false = SSO 建的账号,没有本地密码 */
+  hasPassword?: boolean;
+  /** maxServiceRole:本项目各服务上的最高有效角色(服务级覆盖可能高于项目角色) */
+  projects: { id: number; name: string; role: ProjectRole; maxServiceRole?: ProjectRole }[];
+}
+
+/** 可用的登录方式 */
+export interface AuthMethods {
+  localLogin: boolean;
+  providers: { id: string; name: string }[];
+}
+
+/** 接口敏感级别:只有该角色及以上可见 */
+export type ApiMinRole = 'DEVELOPER' | 'MAINTAINER';
+/** 服务级角色覆盖;NONE = 不可见 */
+export type ServiceRoleOverride = ProjectRole | 'NONE';
+export interface ServicePermissionMember {
+  userId: number;
+  username: string;
+  displayName: string;
+  admin: boolean;
+  projectRole: ProjectRole;
+  override: ServiceRoleOverride | null;
+  effectiveRole: ServiceRoleOverride;
+}
+export interface ServicePermissionApi {
+  apiKey: string;
+  title: string;
+  methods: string[];
+  paths: string[];
+  minRole: ApiMinRole | null;
+  rulesLocked: boolean;
+  updatedBy: string | null;
+  updatedAt: number | null;
+  inDoc: boolean;
+}
+export interface ServicePermissions {
+  service: string;
+  projectId: number | null;
+  canManageMembers: boolean;
+  members: ServicePermissionMember[];
+  apis: ServicePermissionApi[];
 }
 
 export interface User {
@@ -67,6 +110,8 @@ export interface ServiceInfo {
   service: string;
   projectId: number | null;
   projectName: string | null;
+  /** 本人在该服务上的有效角色(含服务级覆盖) */
+  myRole?: ProjectRole;
   /** 顶层字段取 env 参数所指环境;该环境没有记录时 baseUrl 为 null、status=OFFLINE */
   baseUrl: string | null;
   docPath: string;
@@ -129,6 +174,9 @@ export interface DocMethod {
   methodHeaders?: { key: string; value?: string; required?: boolean; description?: string }[];
   hidden?: boolean;
   status?: string;
+  /** 团队版标记:敏感接口、规则锁定 */
+  teamMinRole?: ApiMinRole;
+  teamRulesLocked?: boolean;
 }
 export interface DocController {
   value?: string;
@@ -157,6 +205,10 @@ export interface RuleListItem {
   version: number;
   updatedBy: string;
   updatedAt: number;
+  /** 敏感接口:只有该角色及以上可见 */
+  minRole?: ApiMinRole | null;
+  /** 规则锁定:仅维护者可改 */
+  rulesLocked?: boolean;
 }
 export interface RuleList {
   service: string;
@@ -225,6 +277,8 @@ export interface Change {
   reason: string;
   kind: ChangeKind;
   status: ChangeStatus;
+  /** 本人在这张单涉及的服务上的最低有效角色;null = 不再可见 */
+  myRole?: ProjectRole | null;
   author: UserRef;
   createdAt: number;
   updatedAt?: number;
@@ -439,4 +493,100 @@ export interface TokenInfo {
 }
 export interface TokenCreated extends TokenInfo {
   token: string;
+}
+
+// ---------- 发布记录(team-1.6 第 1 节) ----------
+export type ChangeLevel = 'breaking' | 'warning' | 'info';
+export interface ReleaseSummary {
+  breaking: number;
+  warning: number;
+  info: number;
+  ignored: number;
+}
+export interface ReleaseRecord {
+  id: number;
+  env: string;
+  envName: string;
+  service: string;
+  projectId: number | null;
+  projectName: string | null;
+  at: number;
+  docVersion: string | null;
+  previousDocVersion: string | null;
+  frameworkVersion: string | null;
+  previousFrameworkVersion: string | null;
+  summary: ReleaseSummary;
+}
+/** 一条差异,字段与 csap-apidoc-diff 的 JSON 一致(空值省略) */
+export interface ApiChange {
+  level: ChangeLevel;
+  kind: string;
+  endpoint?: string;
+  where?: string;
+  field?: string;
+  message: string;
+  old?: string;
+  new?: string;
+  ignored?: boolean;
+}
+export interface ReleaseDetail extends ReleaseRecord {
+  changes: ApiChange[];
+}
+export interface DiffIgnore {
+  service: string;
+  rules: string;
+  updatedBy: string | null;
+  updatedAt: number | null;
+}
+
+// ---------- 接口监控(team-1.6 第 4 节) ----------
+export interface MetricStats {
+  count: number;
+  s4xx: number;
+  s5xx: number;
+  /** 5xx 百分比 */
+  errorRate: number;
+  avgMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+}
+export type MetricPoint = MetricStats & { at: number };
+export type MetricEndpoint = MetricStats & { service: string; method: string; path: string };
+export interface MetricsData {
+  from: number;
+  to: number;
+  stepMillis: number;
+  total: MetricStats;
+  series: MetricPoint[];
+  endpoints: MetricEndpoint[];
+}
+export type MetricKind = 'ERROR_RATE' | 'P95' | 'P99';
+export interface MetricRuleInput {
+  name: string;
+  projectId: number | null;
+  service: string | null;
+  env: string | null;
+  metric: MetricKind;
+  threshold: number;
+  windowMinutes: number;
+  minRequests: number;
+  enabled: boolean;
+}
+export interface MetricRule extends MetricRuleInput {
+  id: number;
+  createdBy: string | null;
+}
+export interface MetricAlert {
+  ruleId: number;
+  ruleName: string;
+  metric: MetricKind;
+  threshold: number;
+  env: string;
+  service: string;
+  method: string;
+  path: string;
+  value: number;
+  since: number;
 }
