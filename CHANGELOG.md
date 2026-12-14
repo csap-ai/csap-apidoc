@@ -22,6 +22,14 @@ are listed here.
   database rule sources or actix-web yet; crates are not published. See
   [csap-apidoc-rust/README.md](csap-apidoc-rust/README.md) for the differences from Java and Go.
 
+- **Go: echo (v4), chi (v5) and fiber (v2) adapters** (`adapter/echo`, `adapter/chi`,
+  `adapter/fiber`), with the same features as gin and net/http: route declaration and
+  collection of undeclared routes, response field filtering, request validation, docs page /
+  DevTools / Mock / JSON Schema mounting, and groups. Each is a separate Go module with its own
+  tag (`csap-apidoc-go/adapter/{echo,chi,fiber}/v1.6.0`), so projects that only use gin or
+  net/http get no new dependencies. Examples: `examples/echo-basic`, `chi-basic`,
+  `fiber-basic`. See `csap-apidoc-go/CHANGELOG.md`.
+
 - **Team edition: release records and breaking-change alerts.** When a service's API document
   changes, the team server stores a snapshot and compares it with the previous one, using the
   same rules as `csap-apidoc-diff` (ported to Java; both implementations run the same golden
@@ -95,9 +103,14 @@ are listed here.
 
 ### Fixed
 
-- **Go(gin)**: `gin.Recovery()` 装在 `ResponseFilter` 前面时,有返回规则的接口 panic 会返回 200 空内容;现在返回 Recovery 写的 500。
-- **Go(gin)**: handler 没设 `Content-Type` 的 JSON 返回不会被过滤;现在和 net/http、echo、chi、fiber 一样按内容识别 JSON 后过滤。
-- **Go**: 返回值是 map(如 `map[string]any`)、没有统一外层包装、又配了返回规则时,整个返回会被过滤成 `{}`。现在改用规则里 `include: true` 的路径做白名单;没有这样的规则就原样输出。
+- **Go (gin)**: with `gin.Recovery()` registered before `ResponseFilter`, a panic in an
+  endpoint that has response rules returned 200 with an empty body; it now returns the 500
+  written by Recovery.
+- **Go (gin)**: JSON responses whose handler did not set `Content-Type` were not filtered; they
+  are now detected by content and filtered, as with net/http, echo, chi and fiber.
+- **Go**: a map response (such as `map[string]any`) without a common wrapper and with response
+  rules was filtered to `{}`. The rule paths with `include: true` are now used as the
+  whitelist; without such rules the response is returned unchanged.
 
 ## [1.5.1] - 2026-11-27
 
