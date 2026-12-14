@@ -169,6 +169,8 @@
 
 1.6.0 是第一次统一发版，步骤如下：
 
+- **范围**（用户 2026-12-14 定）：等 O1 达梦 / 人大金仓实测完成并合入后一起发 1.6.0，不先单独发。
+
 - **版本号**：Java 根 pom 改为 1.6.0；Go `internal/version` 改为 1.6.0；团队版 pom 和 `package.json` 改为 1.6.0；团队版依赖的 `csap-apidoc.version` 也改为 1.6.0。
 - **tag**：`v1.6.0`（Java 发布工作流会打）和 `csap-apidoc-go/v1.6.0`；Go 的 echo、chi、fiber 适配器是独立子模块，还要各打一个 `csap-apidoc-go/adapter/{echo,chi,fiber}/v1.6.0`，并在打完后确认外部项目能 `go get`。不再打 `csap-apidoc-team/*` 这个 tag。
 - **团队版前端**：打 jar 前先在 `csap-apidoc-team/web` 运行 `npm ci && npm run build`（jar 只打包已有的 `web/dist`），打完用 `unzip -l` 确认 `static/assets` 是新的。
