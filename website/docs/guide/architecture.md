@@ -78,8 +78,8 @@ csap-validation-boot-starter ──▶ csap-validation-core
 
 `cmd` 对每个 `StrategyModel` 按它的 `type` 找到 `ApidocStrategy` 执行；单个策略失败只记录日志，不影响其他策略。默认的注解策略 `ApiDocService` 的处理过程：
 
-1. **并发处理每个类**，整体最多等待 60 秒。类上必须同时有 `@Controller`（`@RestController` 也算）和 `@Api`，`@Api(hidden = true)` 的类跳过。
-2. **收集方法**：遍历类的全部 public 方法（含继承的），只处理带 `@ApiOperation` 的；`@ApiOperation` 和 `@RequestMapping` 都支持从接口、父类继承。跳过桥接方法、`@Api` 的 `hiddenMethod` 里列出的方法；`showMethod` 不为空时只保留其中的方法。路径和 HTTP 方法都相同的重复映射只保留一个。
+1. **并发处理每个类**，整体最多等待 60 秒。类上必须同时有 `@Controller`（`@RestController` 也算）和 `@Api`，`@Api(hidden = true)` 的类照常扫描、登记规则，但不进文档。
+2. **收集方法**：遍历类的全部 public 方法（含继承的），只处理带 `@ApiOperation` 的；`@ApiOperation` 和 `@RequestMapping` 都支持从接口、父类继承。跳过桥接方法；`showMethod` 不为空时只保留其中的方法。`hiddenMethod` 和 `@ApiOperation(hidden = true)` 的方法同样扫描、登记规则，但不进文档。路径和 HTTP 方法都相同的重复映射只保留一个。
 3. **HTTP 方法**取自 `@RequestMapping`（含 `@GetMapping` 等）。`@RequestMapping` 没有写 `method` 时记录为 GET、POST、PUT、DELETE（1.1.1 起）；有 `@ApiOperation` 但没有任何映射注解的方法不是接口，会被跳过。
 4. **请求头**：`@ApiOperation(headers = …)` 声明的请求头，再追加 `CsapHeadersProvider` 提供的公共请求头。`headers` 默认含一个 `Content-Type`，所以一般方法都会追加；只有显式写成 `headers = {}` 的方法，公共请求头也不会追加。
 5. **提示信息**：收集 `@DocGlobalHeader` 和 `@DocAuth`，写入 `globalHeaderHints`、`authHint`。

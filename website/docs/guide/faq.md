@@ -49,6 +49,7 @@
 - `@ApiOperation(hidden = true)` 的方法不显示。
 - 方法名出现在 `@Api(hiddenMethod = {...})` 中的方法不显示。
 - 如果 `@Api` 设置了 `showMethod`，只有列在其中的方法会显示。
+- 隐藏只影响文档，返回字段过滤和参数校验照常生效，见 [隐藏只影响文档](/guide/annotations#隐藏只影响文档)。
 
 ### 接口出来了，但请求体或返回数据里没有字段
 

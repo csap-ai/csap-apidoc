@@ -58,7 +58,8 @@ func (o *Operation) Resp(v any) *Operation { o.resp = typeOf(v); return o }
 // NoWrap 表示该接口的返回不套统一外层包装。
 func (o *Operation) NoWrap() *Operation { o.noWrap = true; return o }
 
-// Hidden 表示该接口不出现在文档里。
+// Hidden 表示该接口不出现在文档里(文档 JSON、文档页、导出、Mock、devtools 列表都没有)。
+// 只影响文档:返回字段过滤和请求校验照常生效。
 func (o *Operation) Hidden() *Operation { o.hidden = true; return o }
 
 // Tags 设置标签。
@@ -120,7 +121,7 @@ type GroupInfo struct {
 	Position    int      // 排序,越小越靠前,相同时按 Name 排
 	Path        string   // 公共路径前缀(@RequestMapping),用于拆分 apiPath / paths
 	Tags        []string //
-	Hidden      bool     // 整个分组不出现在文档里
+	Hidden      bool     // 整个分组不出现在文档里;返回字段过滤和请求校验照常
 	// HeaderHints、Auth 是分组级的"在线调试"建议(对应 Java 类上的 @DocGlobalHeader / @DocAuth)。
 	HeaderHints []model.GlobalHeaderHint
 	Auth        *model.AuthHint

@@ -152,6 +152,47 @@ func Run(t *testing.T, h Harness) {
 	t.Run("FilterBody", func(t *testing.T) { testFilterBody(t, h) })
 	t.Run("DocAndDevtools", func(t *testing.T) { testDoc(t, h) })
 	t.Run("MockAndSchemaImport", func(t *testing.T) { testMock(t, h) })
+	t.Run("Hidden", func(t *testing.T) { testHidden(t, h) })
+}
+
+// 接口级和分组级隐藏:只是不进文档,返回过滤和请求校验照常。
+func testHidden(t *testing.T, h Harness) {
+	rule := strategy.MethodRules{
+		Request: map[string]strategy.FieldRule{
+			"request.name": {Validate: []strategy.ValidateRule{{Type: "NotEmpty", Code: "1001", Message: "名称不能为空"}}},
+		},
+		Response: map[string]strategy.FieldRule{"data.id": {Include: model.Bool(true)}},
+	}
+	doc := apidoc.New(apidoc.Options{
+		Strategies: []strategy.Strategy{strategy.NewMemory(strategy.Rules{"H.op": rule, "G.op": rule})},
+		Wrapper:    &apidoc.Wrapper{Type: result{}},
+		Mock:       apidoc.MockOptions{Enabled: true},
+	})
+	doc.Group(apidoc.GroupInfo{Name: "G", Hidden: true})
+	reply := func(Ctx) Reply { return Reply{200, jsonType, full} }
+	app := h.Build(t, Config{Doc: doc, Filter: true, Validator: validate.New(doc, validate.Options{Mode: validate.Enforce}),
+		Devtools: devtools.MustNew(doc, devtools.Options{Auth: devtools.AllowAll}), Routes: []Route{
+			{http.MethodPost, "/op-hidden", apidoc.Op("H", "op").Body(createReq{}).Resp(user{}).Hidden(), reply},
+			{http.MethodPost, "/group-hidden", apidoc.Op("G", "op").Body(createReq{}).Resp(user{}), reply},
+		}})
+	for _, p := range []string{"/api/op-hidden", "/api/group-hidden"} {
+		if got := Do(app, "POST", p, `{"name":"a"}`).Body.String(); got != filtered {
+			t.Fatalf("%s filter: %s", p, got)
+		}
+		if got := Do(app, "POST", p, `{"name":""}`).Body.String(); !strings.Contains(got, `"code":"1001"`) {
+			t.Fatalf("%s validate: %s", p, got)
+		}
+		if rec := Do(app, "POST", "/csap/mock"+p, ""); rec.Code != 404 {
+			t.Fatalf("%s mock: %d", p, rec.Code)
+		}
+	}
+	for _, p := range []string{"/csap/apidoc", "/csap/apidoc/parent", "/csap/openapi.json", "/csap/openapi/postman",
+		"/csap/schema.json", "/csap/yaml/scannerApi"} {
+		rec := Do(app, "GET", p, "")
+		if rec.Code != 200 || strings.Contains(rec.Body.String(), "-hidden") {
+			t.Fatalf("%s leaks hidden endpoint: %d %s", p, rec.Code, rec.Body.String())
+		}
+	}
 }
 
 func testFilter(t *testing.T, h Harness) {

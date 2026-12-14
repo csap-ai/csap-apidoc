@@ -404,6 +404,14 @@ func (d *Doc) buildLocked() *Snapshot {
 			info = GroupInfo{Name: group}
 		}
 		if info.Hidden || op.hidden {
+			// 隐藏只是不进文档:返回过滤和请求校验照常(与 Rust 版一致)。
+			// 这里不传 types,也不登记到 controllers / methods / defs,文档、Mock、devtools 都看不到它。
+			ruleKey := strategy.Key(group, name)
+			mr := d.rules[ruleKey]
+			hb := &builder{doc: d, rules: d.rules}
+			m, mask, checks := hb.method(info, op, r.method, r.path, name, ruleKey, mr)
+			m.Hidden = true
+			snap.endpoints[r.method+" "+r.path] = &Endpoint{Key: ruleKey, Method: r.method, Path: r.path, Rules: mr, Doc: m, ResponseMask: mask, Checks: checks}
 			continue
 		}
 		cs := ctrls[group]
