@@ -25,7 +25,10 @@ are listed here.
   same rules as `csap-apidoc-diff` (ported to Java; both implementations run the same golden
   cases). A new "release records" page shows a timeline across services and environments with
   breaking changes highlighted; a new webhook event `docs.breaking` reports them; an ignore
-  list can be kept per service. Services need no change. See the
+  list can be kept per service; saving it re-evaluates the service's existing records (no
+  notification is re-sent or withdrawn). An empty endpoint list, as returned by a service
+  that is still starting, is ignored when endpoints were recorded before. Services need no
+  change. See the
   [design](csap-apidoc-team/docs/design/team-1.6.md) and the
   [user guide](csap-apidoc-team/docs/user-guide.md). New setting
   `csap.team.releases.keep-per-service` (default 200).

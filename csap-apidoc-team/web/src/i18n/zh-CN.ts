@@ -611,7 +611,7 @@ const zh = {
   'release.notFound': '发布记录不存在或无权查看',
   'release.ignoreRules': '忽略清单',
   'release.ignoreTitle': '忽略清单:{service}',
-  'release.ignoreHint': '每行一条:接口 [变更类型 [字段]],* 通配,# 注释。命中的变更不计数、不通知;只影响之后的记录。',
+  'release.ignoreHint': '每行一条:接口 [变更类型 [字段]],* 通配,# 注释。命中的变更不计数、不通知;保存后已有记录按新清单重算,已发出的通知不补发、不撤回。',
   'release.ignoreUpdated': '{user} 于 {time} 修改',
   'release.ignoreReadOnly': '只有该项目的维护者和管理员可以修改',
   'monitor.title': '接口监控',

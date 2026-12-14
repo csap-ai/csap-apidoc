@@ -78,6 +78,9 @@ describe('发布记录', () => {
     await user.type(box, '* field.removed data.remark');
     await save();
     await waitFor(() => expect(db.ignores['order-service']?.rules).toBe('* field.removed data.remark'));
+    // 已有记录按新清单重算,列表重新拉
+    await waitFor(() => expect(rowOf(screen.getByText('order-service', { selector: 'a' }))).not.toHaveClass('row-breaking'));
+    expect(rowOf(screen.getByText('order-service', { selector: 'a' }))).toHaveTextContent('已忽略 1');
   });
 
   it('只读成员只能看忽略清单', async () => {

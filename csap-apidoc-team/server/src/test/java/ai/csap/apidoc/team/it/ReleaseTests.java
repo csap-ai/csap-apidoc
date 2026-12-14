@@ -2,6 +2,7 @@ package ai.csap.apidoc.team.it;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -51,6 +52,8 @@ public abstract class ReleaseTests extends AbstractIT {
         volatile String version = "1.0.0";
         volatile List<String> responseFields = List.of("id", "name", "remark");
         volatile long noise;
+        /** 模拟刚启动、接口还没扫描出来。 */
+        volatile boolean empty;
 
         Service() {
             http.handler = req -> new LocalHttp.Res(200, doc());
@@ -61,7 +64,7 @@ public abstract class ReleaseTests extends AbstractIT {
             responseFields.forEach(f -> fields.add(Map.of("name", f, "dataType", "String", "description", "字段 " + f)));
             return Json.write(Map.of("code", "0", "timestamp", noise, "data", Map.of(
                     "apiInfo", Map.of("title", "订单", "version", version),
-                    "apiList", List.of(Map.of("name", "订单", "methodList", List.of(Map.of(
+                    "apiList", empty ? List.of() : List.of(Map.of("name", "订单", "methodList", List.of(Map.of(
                             "key", "example.OrderController.get", "name", "get", "paths", List.of("/orders/{id}"),
                             "methods", List.of("GET"), "request", List.of(),
                             "response", List.of(Map.of("parameters", fields)))))))));
@@ -265,6 +268,92 @@ public abstract class ReleaseTests extends AbstractIT {
             long oldest = after.get("items").get(KEEP - 1).get("id").asLong();
             assertEquals(404, admin.get("/api/v1/releases/" + oldest + "/snapshot?side=old").status());
             assertEquals(400, admin.get("/api/v1/releases/" + oldest + "/snapshot?side=x").status());
+        }
+    }
+
+    @Test
+    void emptyEndpointListDoesNotReplaceANonEmptySnapshot() throws Exception {
+        Api admin = admin();
+        long project = newProject(admin, true);
+        String svc = unique("empty");
+        try (Service s = new Service(); LocalHttp hook = new LocalHttp()) {
+            assertEquals(200, admin.post("/api/v1/webhooks", Map.of("projectId", project, "name", "告警", "kind", "GENERIC",
+                    "url", hook.url(), "events", List.of("docs.breaking"))).status());
+            add(admin, svc, s, project, "dev");
+            refresh(svc, "dev");
+
+            s.empty = true;
+            refresh(svc, "dev");
+            assertEquals(1, snapshots(svc, "dev"), "空列表不覆盖快照");
+            assertEquals(0, releases(admin, "service=" + svc).get("total").asInt());
+            assertEquals(0, auditList(admin, "action=release.breaking&service=" + svc).get("total").asInt());
+
+            s.empty = false;
+            refresh(svc, "dev");
+            assertEquals(1, snapshots(svc, "dev"), "启动完成后和原快照相同");
+            Thread.sleep(300);
+            assertEquals(0, hook.requests.size());
+
+            // 空列表之后的真实变化仍和空之前的快照比
+            s.empty = true;
+            refresh(svc, "dev");
+            s.empty = false;
+            s.responseFields = List.of("id", "name");
+            refresh(svc, "dev");
+            JsonNode items = releases(admin, "service=" + svc).get("items");
+            assertEquals(1, items.size());
+            assertEquals(1, items.get(0).get("summary").get("breaking").asInt());
+            assertEquals(0, items.get(0).get("summary").get("info").asInt());
+        }
+    }
+
+    @Test
+    void changingIgnoreRulesRecomputesExistingReleasesWithoutNotifyingAgain() throws Exception {
+        Api admin = admin();
+        long project = newProject(admin, true);
+        String svc = unique("recalc");
+        try (Service s = new Service(); LocalHttp hook = new LocalHttp()) {
+            assertEquals(200, admin.post("/api/v1/webhooks", Map.of("projectId", project, "name", "告警", "kind", "GENERIC",
+                    "url", hook.url(), "events", List.of("docs.breaking"))).status());
+            add(admin, svc, s, project, "dev");
+            add(admin, svc, s, project, "prod");
+            refresh(svc, "dev");
+            refresh(svc, "prod");
+            // dev 两条(删 remark、删 name),prod 一条(两个一起删)
+            s.responseFields = List.of("id", "name");
+            refresh(svc, "dev");
+            s.responseFields = List.of("id");
+            refresh(svc, "dev");
+            refresh(svc, "prod");
+            assertEquals(3, releases(admin, "service=" + svc + "&level=breaking").get("total").asInt());
+            hook.await(q -> "docs.breaking".equals(q.header("X-CSAP-Team-Event")), 3, 10_000);
+
+            String path = "/api/v1/services/" + svc + "/diff-ignore";
+            assertEquals(200, admin.put(path, Map.of("rules", "* field.removed remark")).status());
+            assertEquals(1, releases(admin, "service=" + svc + "&env=dev&level=breaking").get("total").asInt());
+            JsonNode dev = releases(admin, "service=" + svc + "&env=dev").get("items");
+            assertEquals(2, dev.size(), "全部忽略的记录仍在时间线里");
+            assertEquals(0, dev.get(1).get("summary").get("breaking").asInt());
+            assertEquals(1, dev.get(1).get("summary").get("ignored").asInt());
+            long older = dev.get(1).get("id").asLong();
+            assertTrue(admin.get("/api/v1/releases/" + older).json().get("changes").get(0).get("ignored").asBoolean());
+            JsonNode prod = releases(admin, "service=" + svc + "&env=prod").get("items").get(0);
+            assertEquals(1, prod.get("summary").get("breaking").asInt());
+            assertEquals(1, prod.get("summary").get("ignored").asInt());
+
+            JsonNode entry = auditList(admin, "action=diff_ignore.update&service=" + svc).get("items").get(0);
+            assertTrue(entry.get("reason").asText().startsWith("重算发布记录 2 条"), entry.toString());
+            assertTrue(entry.get("reason").asText().contains("#" + older + " 1→0"), entry.toString());
+
+            // 清空清单:恢复为破坏性
+            assertEquals(200, admin.put(path, Map.of("rules", "")).status());
+            assertEquals(3, releases(admin, "service=" + svc + "&level=breaking").get("total").asInt());
+            assertNull(admin.get("/api/v1/releases/" + older).json().get("changes").get(0).get("ignored"));
+
+            Thread.sleep(300);
+            assertEquals(3, hook.requests.size(), "重算不补发通知");
+            assertEquals(3, auditList(admin, "action=release.breaking&service=" + svc).get("total").asInt(), "历史审计不改");
+            assertTrue(admin.get("/api/v1/audit/verify").json().get("ok").asBoolean());
         }
     }
 

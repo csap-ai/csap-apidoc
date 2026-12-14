@@ -15,7 +15,14 @@ export interface IgnoreTarget {
   projectId: number | null;
 }
 
-export default function IgnoreModal({ target, onClose }: { target: IgnoreTarget | null; onClose: () => void }) {
+interface Props {
+  target: IgnoreTarget | null;
+  onClose: () => void;
+  /** 保存后服务端会重算已有记录,页面要重新拉 */
+  onSaved: () => void;
+}
+
+export default function IgnoreModal({ target, onClose, onSaved }: Props) {
   const { me } = useAuth();
   const [rules, setRules] = useState('');
   const [saving, setSaving] = useState(false);
@@ -32,6 +39,7 @@ export default function IgnoreModal({ target, onClose }: { target: IgnoreTarget 
     try {
       await releaseApi.saveIgnore(target.service, rules);
       message.success(t('common.saved'));
+      onSaved();
       onClose();
     } catch (e) {
       showError(e);

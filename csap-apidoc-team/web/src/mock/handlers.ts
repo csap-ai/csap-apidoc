@@ -754,6 +754,19 @@ route('get', '/releases/:id', ({ params }) => {
   if (!r || !db.services.some((s) => s.service === r.service && svcVisible(u, s))) throw new HttpErr(404, 'NOT_FOUND', '发布记录不存在或无权查看');
   return { ...releaseOut(r), changes: r.changes };
 });
+/** 和服务端一样:按新清单重打已有记录的忽略标记并重新计数。 */
+const recountReleases = (service: string, text: string) => {
+  const glob = (p: string, v: string) => new RegExp(`^${p.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(v);
+  const rules = text.split('\n').map((l) => l.split('#')[0].trim()).filter(Boolean).map((l) => l.split(/\s+/));
+  db.releases.filter((r) => r.service === service).forEach((r) => {
+    r.changes = r.changes.map((c) => ({
+      ...c,
+      ignored: rules.some(([e, k = '*', f = '*']) => glob(e, c.endpoint ?? '') && glob(k, c.kind) && glob(f, c.field ?? '')),
+    }));
+    const count = (level: string) => r.changes.filter((c) => !c.ignored && c.level === level).length;
+    r.summary = { breaking: count('breaking'), warning: count('warning'), info: count('info'), ignored: r.changes.filter((c) => c.ignored).length };
+  });
+};
 const visibleSvc = (u: User, name: string) => { const s = svc(name); if (!svcVisible(u, s)) throw new HttpErr(404, 'NOT_FOUND', '服务不存在或无权查看'); return s; };
 const ignoreOf = (service: string) => db.ignores[service] ?? { service, rules: '', updatedBy: null, updatedAt: null };
 route('get', '/services/:service/diff-ignore', ({ params }) => { visibleSvc(M.currentUser(), params.service); return ignoreOf(params.service); });
@@ -765,6 +778,7 @@ route('put', '/services/:service/diff-ignore', ({ params, body }) => {
   if (line >= 0) throw bad(`忽略清单第 ${line + 1} 行:最多三段(接口 变更类型 字段)`);
   const before = ignoreOf(s.service).rules;
   db.ignores[s.service] = { service: s.service, rules, updatedBy: u.username, updatedAt: Date.now() };
+  recountReleases(s.service, rules);
   M.logAudit({ ...M.auditBy(u), action: 'diff_ignore.update', service: s.service, projectId: s.projectId, before, after: rules });
   return db.ignores[s.service];
 });
