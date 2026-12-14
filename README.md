@@ -25,9 +25,9 @@ CSAP Apidoc 在服务运行时直接从代码生成 API 文档,不需要单独�
 
 | 语言 | 状态 | 支持的框架 |
 |---|---|---|
-| **Java** | ✅ 已发布 [1.5.1](https://central.sonatype.com/namespace/ai.csap.apidoc) | Spring Boot 2.x / 3.x |
-| **Go** | ✅ 已发布 [v0.3.1](https://pkg.go.dev/github.com/csap-ai/csap-apidoc/csap-apidoc-go)(`go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v0.3.1`) | gin、net/http |
-| **Rust** | 📋 规划中 | axum、actix-web |
+| **Java** | ✅ 已发布 [1.6.0](https://central.sonatype.com/namespace/ai.csap.apidoc) | Spring Boot 2.x / 3.x |
+| **Go** | ✅ 已发布 [v1.6.0](https://pkg.go.dev/github.com/csap-ai/csap-apidoc/csap-apidoc-go)(`go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v1.6.0`) | gin、net/http、echo、chi、fiber |
+| **Rust** | 🧪 1.6.0 预览(源码构建,正式版计划 1.7.0) | axum;actix-web 计划 1.7.0 |
 | 更多语言 | 📋 陆续支持 | 见 [路线图](docs/ROADMAP.md) |
 
 ## 已有能力
@@ -53,7 +53,7 @@ CSAP Apidoc 在服务运行时直接从代码生成 API 文档,不需要单独�
 <dependency>
     <groupId>ai.csap.apidoc.boot</groupId>
     <artifactId>csap-apidoc-boot-starter</artifactId>
-    <version>1.5.1</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
@@ -98,7 +98,7 @@ public class User {
 ## 快速开始(Go)
 
 ```bash
-go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v0.3.1
+go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v1.6.0
 ```
 
 ```go

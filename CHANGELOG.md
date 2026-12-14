@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-14
+
 From 1.6.0 Java, Go and the team edition share one version number, and team edition changes
 are listed here.
 

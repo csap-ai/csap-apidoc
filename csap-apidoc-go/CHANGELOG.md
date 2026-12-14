@@ -1,8 +1,10 @@
 # 更新日志
 
-csap-apidoc-go 的版本号独立于 Java 版,tag 格式为 `csap-apidoc-go/vX.Y.Z`。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/),版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+从 1.6.0 起 Go 版与 Java、团队版统一版本号(Go 从 v0.3.1 直接到 v1.6.0),tag 格式为 `csap-apidoc-go/vX.Y.Z`;echo、chi、fiber 适配器是独立子模块,各打同号 tag `csap-apidoc-go/adapter/{echo,chi,fiber}/vX.Y.Z`。之前的版本号独立于 Java 版。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/),版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
+
+## [1.6.0] - 2026-12-14
 
 ### 新增
 

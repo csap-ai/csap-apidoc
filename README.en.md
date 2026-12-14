@@ -25,9 +25,9 @@ The doc protocol, the rule file format and the docs page are shared across langu
 
 | Language | Status | Frameworks |
 |---|---|---|
-| **Java** | ✅ Released [1.5.1](https://central.sonatype.com/namespace/ai.csap.apidoc) | Spring Boot 2.x / 3.x |
-| **Go** | ✅ Released [v0.3.1](https://pkg.go.dev/github.com/csap-ai/csap-apidoc/csap-apidoc-go) (`go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v0.3.1`) | gin, net/http |
-| **Rust** | 📋 Planned | axum, actix-web |
+| **Java** | ✅ Released [1.6.0](https://central.sonatype.com/namespace/ai.csap.apidoc) | Spring Boot 2.x / 3.x |
+| **Go** | ✅ Released [v1.6.0](https://pkg.go.dev/github.com/csap-ai/csap-apidoc/csap-apidoc-go) (`go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v1.6.0`) | gin, net/http, echo, chi, fiber |
+| **Rust** | 🧪 1.6.0 preview (build from source; stable planned for 1.7.0) | axum; actix-web planned for 1.7.0 |
 | More | 📋 Coming | see the [roadmap](docs/ROADMAP.md) |
 
 ## What you get today
@@ -53,7 +53,7 @@ These work in both Java and Go (see the [Go guide](https://apidoc.csap.ai/go/) f
 <dependency>
     <groupId>ai.csap.apidoc.boot</groupId>
     <artifactId>csap-apidoc-boot-starter</artifactId>
-    <version>1.5.1</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
@@ -98,7 +98,7 @@ Why `forceReq` / `forceRep`, and how to choose fields per endpoint: see [Quick s
 ## Quick start (Go)
 
 ```bash
-go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v0.3.1
+go get github.com/csap-ai/csap-apidoc/csap-apidoc-go@v1.6.0
 ```
 
 ```go
