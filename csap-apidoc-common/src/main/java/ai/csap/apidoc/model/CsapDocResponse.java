@@ -16,6 +16,9 @@ import ai.csap.apidoc.autoconfigure.StrategyModel;
 import ai.csap.apidoc.properties.CsapApiInfo;
 
 import cn.hutool.core.collection.CollectionUtil;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -81,6 +84,43 @@ public class CsapDocResponse {
      * @param csapDocModelController 操作的controller
      * @return 结果
      */
+    /**
+     * 隐藏的接口:不属于文档(不序列化、不导出、不出现在 {@link #apiList} 里),
+     * 只用于让返回字段过滤、规则检查照常覆盖它们。没有 getter,避免被 JSON 框架输出。
+     */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private final transient List<CsapDocModelController> hiddenApiList = new ArrayList<>();
+
+    /**
+     * 登记隐藏接口。
+     *
+     * @param replaced 本次重新扫描的类名,这些类原有的隐藏接口先去掉
+     * @param hidden   按类归组的隐藏接口
+     */
+    public void addHiddenApis(Set<String> replaced, List<CsapDocModelController> hidden) {
+        synchronized (hiddenApiList) {
+            hiddenApiList.removeIf(c -> replaced.contains(c.getName()));
+            hiddenApiList.addAll(hidden);
+        }
+    }
+
+    /**
+     * 文档里的接口加上隐藏接口,供运行时规则使用;不要用它生成文档。
+     */
+    public List<CsapDocModelController> withHiddenApis() {
+        List<CsapDocModelController> all = new ArrayList<>();
+        if (apiList != null) {
+            synchronized (apiList) {
+                all.addAll(apiList);
+            }
+        }
+        synchronized (hiddenApiList) {
+            all.addAll(hiddenApiList);
+        }
+        return all;
+    }
+
     private CsapDocModelController findController(List<CsapDocModelController> apiLists,
                                                    CsapDocModelController csapDocModelController) {
         return IntStream.range(0, apiLists.size())

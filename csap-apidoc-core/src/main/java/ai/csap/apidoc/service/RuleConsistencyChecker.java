@@ -91,8 +91,8 @@ public final class RuleConsistencyChecker {
     public static List<String> check(List<StrategyModel> models, CsapDocResponse doc,
                                      Function<StrategyModel, Map<String, Map<String, ParamGroupMethodProperty>>> rules) {
         Map<String, CsapDocMethod> documented = new HashMap<>();
-        if (doc != null && doc.getApiList() != null) {
-            for (CsapDocModelController c : doc.getApiList()) {
+        if (doc != null) {
+            for (CsapDocModelController c : doc.withHiddenApis()) {
                 if (c.getMethodList() == null) {
                     continue;
                 }

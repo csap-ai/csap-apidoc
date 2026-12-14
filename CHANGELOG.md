@@ -65,14 +65,21 @@ are listed here.
 
 ### Changed
 
-- **Go (behavior change): hidden endpoints and groups are still filtered and validated.**
-  `Operation.Hidden()` and `GroupInfo{Hidden: true}` now only keep an endpoint out of the
-  documentation (document JSON, docs page, exports, mock, DevTools lists); response field
-  filtering and request validation apply to it as to any other endpoint, as in Rust. Before,
-  neither ran. If a hidden endpoint already has rules (or `required` tags), check them before
-  upgrading: fields outside the response whitelist are now removed, and with validation in
-  enforce mode invalid requests are now rejected. Java is unchanged: it does not scan hidden
-  endpoints.
+- **Java and Go (behavior change): hidden endpoints are still filtered and validated.**
+  Hiding an endpoint now only keeps it out of the documentation (document JSON, docs page,
+  exports, mock); response field filtering and request validation apply to it as to any other
+  endpoint. Rust already behaved this way. Covered: Java `@Api(hidden = true)`,
+  `@Api(hiddenMethod = ...)` and `@ApiOperation(hidden = true)`, with or without DevTools;
+  Go `Operation.Hidden()` and `GroupInfo{Hidden: true}`. Before, neither ran for them.
+  **Check before upgrading:** if a hidden endpoint has field rules, `required` flags or
+  constraint annotations, then with response filtering on, fields outside its whitelist are now
+  removed, and with validation in enforce mode invalid requests are now rejected. To keep the
+  old behavior for one endpoint, turn it off per endpoint
+  (`csap.apidoc.runtime.filter.endpoints`, `csap.validation.endpoints`; Go:
+  `Options.FilterEndpoints`, `validate.Options.Endpoints`). Java now also scans hidden
+  endpoints at startup, so it may warn about their stale rules; if one cannot be scanned it is
+  skipped with a warning. DevTools is unchanged: Java DevTools lists hidden endpoints and can
+  edit their rules, Go DevTools does not list them. `showMethod` is not affected.
 
 - **Team edition: database schema version 3** (ten new tables, no change to existing ones).
   It is applied at startup. With `csap.team.database.create-tables=false`, run

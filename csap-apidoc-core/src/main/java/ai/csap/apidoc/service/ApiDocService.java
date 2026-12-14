@@ -198,6 +198,11 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
                                                return null;
                                            }
 
+                                           // 隐藏的类不进文档,分组、版本也不收集
+                                           if (Boolean.TRUE.equals(controller.getHidden())) {
+                                               return controller;
+                                           }
+
                                            // 收集版本和分组信息到响应对象
                                            csapDocResponse.getVersions()
                                                           .addAll(controller.getVersion());
@@ -210,6 +215,11 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
             CompletableFuture<List<CsapDocModelController>> listCompletableFuture = AsyncTaskUtil.submitAll(futures);
             controllers.addAll(listCompletableFuture.get(60, TimeUnit.SECONDS));
         }
+
+        // 隐藏的类和接口从文档里拿出来,单独登记给运行时规则使用
+        csapDocResponse.addHiddenApis(
+                className == null ? Collections.emptySet() : Collections.singleton(className),
+                removeHidden(controllers));
 
         // 扫描枚举类型并添加到响应中，然后刷新API列表
         return scannerResultEnumPackage(csapDocResponse
@@ -231,9 +241,7 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
         if (ab) {
             return null;
         }
-        if (api.hidden()) {
-            return null;
-        }
+        // 隐藏的类照常扫描(返回过滤和校验规则要登记),由 scannerApiPackage 把它排除在文档外
         // 使用 AnnotatedElementUtils 支持从父类和接口获取 @RequestMapping
         // 优先级：实现类 > 接口 > 父类
         RequestMapping requestMapping = AnnotatedElementUtils.findMergedAnnotation(cl, RequestMapping.class);
@@ -350,6 +358,76 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
 
 
     /**
+     * 把隐藏的类和接口从扫描结果里移走。
+     *
+     * @param controllers 扫描结果,隐藏的部分会从中去掉
+     * @return 移走的部分,按类归组
+     */
+    private List<CsapDocModelController> removeHidden(List<CsapDocModelController> controllers) {
+        List<CsapDocModelController> hidden = new ArrayList<>();
+        controllers.removeIf(Objects::isNull);
+        controllers.removeIf(controller -> {
+            if (Boolean.TRUE.equals(controller.getHidden())) {
+                hidden.add(controller);
+                return true;
+            }
+            if (showsHidden(controller)) {
+                return false;
+            }
+            List<CsapDocMethod> methods = controller.getMethodList().stream()
+                    .filter(m -> Boolean.TRUE.equals(m.getHidden()))
+                    .collect(Collectors.toList());
+            if (!methods.isEmpty()) {
+                controller.getMethodList().removeAll(methods);
+                hidden.add(CsapDocModelController.builder()
+                        .name(controller.getName())
+                        .hidden(true)
+                        .methodList(methods)
+                        .build());
+            }
+            return false;
+        });
+        return hidden;
+    }
+
+    /**
+     * 开发模式下把隐藏接口也放进文档(带 hidden 标记)
+     */
+    private boolean showsHidden(CsapDocModelController docController) {
+        if (!Boolean.TRUE.equals(docController.getDevTools())) {
+            return false;
+        }
+        DevtoolsClass devtools = getDevtoolsClass();
+        return devtools != null && Boolean.TRUE.equals(devtools.devtools());
+    }
+
+    private static boolean isHiddenMethod(CsapDocModelController docController, Method method) {
+        if (Boolean.TRUE.equals(docController.getHidden())
+                || CollectionUtil.isNotEmpty(docController.getHiddenMethod())
+                && docController.getHiddenMethod().contains(method.getName())) {
+            return true;
+        }
+        ApiOperation apiOperation = AnnotatedElementUtils.findMergedAnnotation(method, ApiOperation.class);
+        return apiOperation != null && apiOperation.hidden();
+    }
+
+    /**
+     * 隐藏接口扫描出错时只跳过它:它不进文档,不能因此让整份文档生成失败
+     */
+    private CsapDocMethod scanMethod(CsapDocModelController docController, Method method,
+                                     TypeVariableModel typeVariableModel, StrategyModel strategyModel) {
+        if (!isHiddenMethod(docController, method)) {
+            return method(docController, method, typeVariableModel, strategyModel);
+        }
+        try {
+            return method(docController, method, typeVariableModel, strategyModel);
+        } catch (Exception | StackOverflowError e) {
+            log.warn("隐藏接口 {}.{} 扫描失败,它的返回过滤和校验规则不生效", docController.getName(), method.getName(), e);
+            return null;
+        }
+    }
+
+    /**
      * 创建 HandlerMethod 用于文档生成
      * 多层降级策略确保100%成功创建实例
      *
@@ -432,7 +510,7 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
                                                 // }
                                                 return true;
                                             })
-                                            .map(i -> (Supplier<CsapDocMethod>) () -> method(docController, i, typeVariableModel, strategyModel))
+                                            .map(i -> (Supplier<CsapDocMethod>) () -> scanMethod(docController, i, typeVariableModel, strategyModel))
                                             .map(Supplier::get)
                                             .filter(Objects::nonNull)
                                             .sorted(Comparator.comparing(CsapDocMethod::getName))
@@ -443,14 +521,6 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
     @Override
     public CsapDocMethod method(CsapDocModelController docController, Method method,
                                 TypeVariableModel typeVariableModel, StrategyModel strategyModel) {
-        Boolean hidden = Boolean.FALSE;
-        if (CollectionUtil.isNotEmpty(docController.getHiddenMethod()) &&
-                docController.getHiddenMethod().contains(method.getName())) {
-            if (!getDevtoolsClass().devtools() || !docController.getDevTools()) {
-                return null;
-            }
-            hidden = Boolean.TRUE;
-        }
         if (method.isBridge()) {
             return null;
         }
@@ -476,15 +546,8 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
         }
         boolean anyBodyMatch = Arrays.stream(method.getParameters())
                                      .anyMatch(i -> ApidocUtils.hasParameterAnnotation(i, RequestBody.class));
-        if (apiOperation.hidden()) {
-            if (!getDevtoolsClass().devtools() || !docController.getDevTools()) {
-                return null;
-            } else {
-                hidden = Boolean.TRUE;
-            }
-        }
         CsapDocMethod docMethod = forMapping(method, CsapDocMethod.builder()
-                                                                  .hidden(hidden)
+                                                                  .hidden(isHiddenMethod(docController, method))
                                                                   .description(apiOperation.description())
                                                                   .key(docController.getName() + DOT + method.getName())
                                                                   .className(docController.getName())
@@ -546,14 +609,20 @@ public final class ApiDocService extends AbstractApiDocService implements Filter
         Class<?> controllerClass = typeVariableModel.getAClass();
         docMethod.setGlobalHeaderHints(DocHintsCollector.collectGlobalHeaderHints(controllerClass, method));
         docMethod.setAuthHint(DocHintsCollector.resolveAuthHint(controllerClass, method));
-        docController.getGroup().addAll(docMethod.getGroup());
-        docController.getVersion().addAll(docMethod.getVersion());
+        // 不进文档的隐藏接口,分组、版本、检索词不能汇总到所在的类上
+        boolean listed = !Boolean.TRUE.equals(docMethod.getHidden()) || showsHidden(docController);
+        if (listed) {
+            docController.getGroup().addAll(docMethod.getGroup());
+            docController.getVersion().addAll(docMethod.getVersion());
+        }
         docMethod.getSearch().add(docMethod.getValue());
         docMethod.getSearch().add(docMethod.getDescription());
         if (ArrayUtil.isNotEmpty(docMethod.getTags())) {
             docMethod.getSearch().add(ArrayUtil.toString(Arrays.asList(docMethod.getTags())));
         }
-        docController.getSearch().add(docMethod.getSearch().toString());
+        if (listed) {
+            docController.getSearch().add(docMethod.getSearch().toString());
+        }
         if (!strategyModel.getIsParent()) {
             ApidocContext.getMethodRequest(strategyModel.getRequestType())
                          .handle(docMethod, method.getGenericParameterTypes(), method, typeVariableModel, handlerMethod, strategyModel);

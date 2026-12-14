@@ -110,8 +110,9 @@ public class ResponseRuleRegistry implements ApplicationListener<ApidocRulesRefr
                 }
             });
         }
-        if (document != null && document.getApiList() != null) {
-            for (CsapDocModelController controller : document.getApiList()) {
+        if (document != null) {
+            // 隐藏接口不在文档里,但返回过滤照常
+            for (CsapDocModelController controller : document.withHiddenApis()) {
                 if (controller == null || controller.getMethodList() == null) {
                     continue;
                 }
