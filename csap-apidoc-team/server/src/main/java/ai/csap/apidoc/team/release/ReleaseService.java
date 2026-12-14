@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +25,11 @@ import ai.csap.apidoc.team.perm.ApiAcl;
 import ai.csap.apidoc.team.perm.Permissions;
 import ai.csap.apidoc.team.webhook.WebhookEvent;
 import ai.csap.apidoc.team.webhook.WebhookService;
+import com.fasterxml.jackson.core.type.TypeReference;
 
 /**
  * 文档快照与发布记录(契约 team-1.6 第 1 节)。一行快照带着它相对上一份的差异;有差异的行就是一条发布记录。
- * 同一 (环境, 服务) 的 {@link #record} 由调用方(文档中心)串行执行。
+ * 同一 (环境, 服务) 的 {@link #record} 由调用方(文档中心)串行执行;记录和改忽略清单按服务互斥(团队版单实例部署)。
  */
 @Service
 public class ReleaseService {
@@ -43,6 +45,7 @@ public class ReleaseService {
     private final Environments environments;
 
     private final Permissions permissions;
+    private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
     public ReleaseService(Db db, TeamProperties props, AuditService audit, WebhookService webhooks, Environments environments,
                           Permissions permissions) {
@@ -77,28 +80,34 @@ public class ReleaseService {
 
     /** 内容有变化就写一份快照;和上一份有差异时就是一条发布记录,有破坏性变更则记审计、发 docs.breaking。 */
     public void record(String env, String service, ApiDoc doc) {
+        synchronized (lock(service)) {
+            doRecord(env, service, doc);
+        }
+    }
+
+    private Object lock(String service) {
+        return locks.computeIfAbsent(service, k -> new Object());
+    }
+
+    private void doRecord(String env, String service, ApiDoc doc) {
         String hash = doc.contentHash();
         Latest prev = latest(env, service);
         if (prev != null && prev.hash().equals(hash)) {
             return;
         }
-        List<ApiDiff.Change> changes = prev == null ? List.of()
-                : IgnoreRules.apply(ApiDiff.diff(ApiDoc.parse(prev.content()), doc), ignoreRules(service));
-        int breaking = 0;
-        int warning = 0;
-        int info = 0;
-        int ignored = 0;
-        for (ApiDiff.Change c : changes) {
-            if (c.ignored()) {
-                ignored++;
-            } else if (ApiDiff.BREAKING.equals(c.level())) {
-                breaking++;
-            } else if (ApiDiff.WARNING.equals(c.level())) {
-                warning++;
-            } else {
-                info++;
-            }
+        ApiDoc old = prev == null ? null : ApiDoc.parse(prev.content());
+        // 服务刚启动、接口还没扫描完时会返回空列表:不当作"接口全部删除",保留原来的快照
+        if (old != null && doc.endpoints().isEmpty() && !old.endpoints().isEmpty()) {
+            log.info("服务 {}({})返回的接口列表为空,暂不记录", service, env);
+            return;
         }
+        List<ApiDiff.Change> changes = old == null ? List.of()
+                : IgnoreRules.apply(ApiDiff.diff(old, doc), ignoreRules(service));
+        Counts n = Counts.of(changes);
+        int breaking = n.breaking();
+        int warning = n.warning();
+        int info = n.info();
+        int ignored = n.ignored();
         Owner owner = db.one("SELECT ps.project_id, p.name, ps.framework_version FROM csap_team_project_service ps"
                 + " LEFT JOIN csap_team_project p ON p.id = ps.project_id WHERE ps.service = ?",
                 (rs, i) -> new Owner(nl(rs, 1), rs.getString(2), rs.getString(3)), service);
@@ -155,6 +164,27 @@ public class ReleaseService {
                 List.of(WebhookEvent.item(service, null)), text.toString(), env, envName, null, null, release));
     }
 
+    private record Counts(int breaking, int warning, int info, int ignored) {
+        static Counts of(List<ApiDiff.Change> changes) {
+            int breaking = 0;
+            int warning = 0;
+            int info = 0;
+            int ignored = 0;
+            for (ApiDiff.Change c : changes) {
+                if (c.ignored()) {
+                    ignored++;
+                } else if (ApiDiff.BREAKING.equals(c.level())) {
+                    breaking++;
+                } else if (ApiDiff.WARNING.equals(c.level())) {
+                    warning++;
+                } else {
+                    info++;
+                }
+            }
+            return new Counts(breaking, warning, info, ignored);
+        }
+    }
+
     private void trim(String env, String service) {
         int keep = Math.max(2, props.getReleases().getKeepPerService());
         List<Long> ids = db.page("SELECT id FROM csap_team_doc_snapshot WHERE env_key = ? AND service = ? ORDER BY id DESC",
@@ -191,7 +221,19 @@ public class ReleaseService {
         return m;
     }
 
-    public void saveIgnore(String service, String rules, String by) {
+    /** 重算结果:有变化的记录数,以及其中破坏性条数变了的("#12 1→0")。 */
+    public record Recomputed(int updated, List<String> breakingChanged) {
+    }
+
+    /** 保存忽略清单,并按新清单重算该服务(所有环境)保留着的发布记录。不补发、不撤回通知。 */
+    public Recomputed saveIgnore(String service, String rules, String by) {
+        synchronized (lock(service)) {
+            store(service, rules, by);
+            return recompute(service, IgnoreRules.parse(rules));
+        }
+    }
+
+    private void store(String service, String rules, String by) {
         long now = System.currentTimeMillis();
         String update = "UPDATE csap_team_diff_ignore SET rules_text = ?, updated_by = ?, updated_at = ? WHERE service = ?";
         if (db.update(update, rules, by, now, service) == 0) {
@@ -201,6 +243,41 @@ public class ReleaseService {
             } catch (DuplicateKeyException e) {
                 db.update(update, rules, by, now, service);
             }
+        }
+    }
+
+    private record Stored(long id, int breaking, String changes) {
+    }
+
+    /** 只重打已存差异的忽略标记,不重新对比快照,所以上一份快照已清理的记录也能算。 */
+    private Recomputed recompute(String service, List<IgnoreRules.Rule> rules) {
+        List<Stored> rows = db.jdbc().query("SELECT id, breaking_count, changes_json FROM csap_team_doc_snapshot"
+                + " WHERE service = ? AND change_count > 0 ORDER BY id", (rs, i) -> new Stored(rs.getLong(1), rs.getInt(2),
+                rs.getString(3)), service);
+        int updated = 0;
+        List<String> breakingChanged = new ArrayList<>();
+        for (Stored row : rows) {
+            List<ApiDiff.Change> before = readChanges(row.changes());
+            List<ApiDiff.Change> after = IgnoreRules.apply(before.stream().map(ApiDiff.Change::withoutIgnored).toList(), rules);
+            if (after.equals(before)) {
+                continue;
+            }
+            Counts n = Counts.of(after);
+            db.update("UPDATE csap_team_doc_snapshot SET breaking_count = ?, warning_count = ?, info_count = ?, ignored_count = ?,"
+                    + " changes_json = ? WHERE id = ?", n.breaking(), n.warning(), n.info(), n.ignored(), Json.write(after), row.id());
+            updated++;
+            if (n.breaking() != row.breaking()) {
+                breakingChanged.add("#" + row.id() + " " + row.breaking() + "→" + n.breaking());
+            }
+        }
+        return new Recomputed(updated, breakingChanged);
+    }
+
+    private static List<ApiDiff.Change> readChanges(String json) {
+        try {
+            return Json.MAPPER.readValue(json, new TypeReference<List<ApiDiff.Change>>() { });
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("发布记录的差异明细无法读取", e);
         }
     }
 

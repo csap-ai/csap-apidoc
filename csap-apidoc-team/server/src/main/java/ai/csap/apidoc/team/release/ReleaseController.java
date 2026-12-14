@@ -136,8 +136,11 @@ public class ReleaseController {
             throw ApiException.validation(e.getMessage());
         }
         String before = (String) releases.ignore(service).get("rules");
-        releases.saveIgnore(service, rules, access.user().username());
-        audit.log("diff_ignore.update").project(row.projectId()).service(service).before(before).after(rules).save();
+        ReleaseService.Recomputed r = releases.saveIgnore(service, rules, access.user().username());
+        audit.log("diff_ignore.update").project(row.projectId()).service(service).before(before).after(rules)
+                .reason("重算发布记录 " + r.updated() + " 条"
+                        + (r.breakingChanged().isEmpty() ? "" : ",破坏性条数变化:" + String.join(", ", r.breakingChanged())))
+                .save();
         return releases.ignore(service);
     }
 

@@ -30,13 +30,13 @@ const versions = (r: ReleaseRecord) =>
   r.previousDocVersion && r.previousDocVersion !== r.docVersion ? `${r.previousDocVersion} → ${r.docVersion ?? '-'}` : r.docVersion ?? '-';
 
 /** 展开时才拉差异明细 */
-function Detail({ id }: { id: number }) {
-  const d = useLoad(() => releaseApi.get(id), [id]);
+function Detail({ id, version }: { id: number; version: number }) {
+  const d = useLoad(() => releaseApi.get(id), [id, version]);
   return d.data ? <ReleaseChanges release={d.data} /> : <Spin />;
 }
 
-function One({ id, onIgnore }: { id: number; onIgnore: (t: IgnoreTarget) => void }) {
-  const d = useLoad(() => releaseApi.get(id), [id], { silent: true });
+function One({ id, version, onIgnore }: { id: number; version: number; onIgnore: (t: IgnoreTarget) => void }) {
+  const d = useLoad(() => releaseApi.get(id), [id, version], { silent: true });
   const { multi, find } = useEnv();
   if (d.loading) return <Spin />;
   const r = d.data;
@@ -62,7 +62,7 @@ function One({ id, onIgnore }: { id: number; onIgnore: (t: IgnoreTarget) => void
   );
 }
 
-function Timeline({ onIgnore }: { onIgnore: (t: IgnoreTarget) => void }) {
+function Timeline({ version, onIgnore }: { version: number; onIgnore: (t: IgnoreTarget) => void }) {
   const { env, multi, find } = useEnv();
   const [projectId, setProjectId] = useState<number | undefined>();
   const [service, setService] = useState<string | undefined>();
@@ -72,7 +72,7 @@ function Timeline({ onIgnore }: { onIgnore: (t: IgnoreTarget) => void }) {
   const services = useLoad(() => serviceApi.list({ projectId, env }), [projectId, env]);
   const list = useLoad(
     () => releaseApi.list({ projectId, env, service, level: onlyBreaking ? 'breaking' : undefined, page, size: SIZE }),
-    [projectId, env, service, onlyBreaking, page],
+    [projectId, env, service, onlyBreaking, page, version],
   );
   useEffect(() => { setPage(1); }, [env]);
 
@@ -109,7 +109,7 @@ function Timeline({ onIgnore }: { onIgnore: (t: IgnoreTarget) => void }) {
         locale={{ emptyText: <Empty description={t('release.empty')} /> }}
         rowClassName={(r) => (r.summary.breaking > 0 ? 'row-breaking' : '')}
         pagination={{ current: page, pageSize: SIZE, total: list.data?.total ?? 0, onChange: setPage, showSizeChanger: false, hideOnSinglePage: true }}
-        expandable={{ expandedRowRender: (r) => <Detail id={r.id} /> }}
+        expandable={{ expandedRowRender: (r) => <Detail id={r.id} version={version} /> }}
         columns={[
           { title: t('common.time'), dataIndex: 'at', width: 170, render: fmtTime },
           ...(multi ? [{ title: t('release.env'), dataIndex: 'env', width: 90, render: (k: string) => { const e = find(k); return e ? <EnvTag env={e} /> : k; } }] : []),
@@ -127,12 +127,14 @@ function Timeline({ onIgnore }: { onIgnore: (t: IgnoreTarget) => void }) {
 export default function Releases() {
   const { id } = useParams();
   const [ignoring, setIgnoring] = useState<IgnoreTarget | null>(null);
+  // 忽略清单保存后 +1,记录和明细重新拉
+  const [version, setVersion] = useState(0);
   return (
     <>
       <PageTitle title={t('release.title')} extra={id ? <Link to="/releases">{t('release.all')}</Link> : undefined} />
       <Typography.Paragraph type="secondary">{t('release.hint')}</Typography.Paragraph>
-      {id ? <One id={Number(id)} onIgnore={setIgnoring} /> : <Timeline onIgnore={setIgnoring} />}
-      <IgnoreModal target={ignoring} onClose={() => setIgnoring(null)} />
+      {id ? <One id={Number(id)} version={version} onIgnore={setIgnoring} /> : <Timeline version={version} onIgnore={setIgnoring} />}
+      <IgnoreModal target={ignoring} onClose={() => setIgnoring(null)} onSaved={() => setVersion((v) => v + 1)} />
     </>
   );
 }

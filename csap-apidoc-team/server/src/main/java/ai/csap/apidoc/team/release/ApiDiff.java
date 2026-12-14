@@ -32,6 +32,10 @@ public final class ApiDiff {
         Change withIgnored() {
             return new Change(level, kind, endpoint, where, field, message, old, newValue, true);
         }
+
+        Change withoutIgnored() {
+            return new Change(level, kind, endpoint, where, field, message, old, newValue, false);
+        }
     }
 
     private ApiDiff() {
