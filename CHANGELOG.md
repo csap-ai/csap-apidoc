@@ -42,7 +42,9 @@ are listed here.
 - **Team edition: single sign-on with OpenID Connect.** Authorization code flow with PKCE,
   several providers, accounts created on first login, group-to-project-role mapping, and an
   option to turn off local passwords while keeping emergency administrators. Sessions and the
-  audit log record the login method. LDAP is not supported. New settings under
+  audit log record the login method. Logins in progress are kept in the team database (PKCE
+  verifier encrypted), so a restart does not break them; the team server as a whole is still
+  single-instance. LDAP is not supported. New settings under
   `csap.team.auth.*`, see the [SSO guide](csap-apidoc-team/docs/sso.md). Tested against a
   built-in mock provider and against Keycloak 26.8.
 
@@ -65,7 +67,7 @@ are listed here.
 
 ### Changed
 
-- **Team edition: database schema version 3** (ten new tables, no change to existing ones).
+- **Team edition: database schema version 3** (eleven new tables, no change to existing ones).
   It is applied at startup. With `csap.team.database.create-tables=false`, run
   `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
   have not been verified against a real database.

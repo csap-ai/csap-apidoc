@@ -6,7 +6,7 @@
 
 - 团队版是**一个 Java 17 的可执行 jar**(也提供 Docker 镜像构建文件),内含控制台前端。
 - 它必须连接**你的服务共用的那个数据库**,并且表前缀与服务一致。不要给团队版单独建库。
-- **只支持单实例部署**(1.0、1.1 相同)。登录锁定、服务状态等放在进程内存里,起两个实例会互相看不见。
+- **只支持单实例部署**(1.0、1.1 相同)。登录锁定、服务状态等放在进程内存里,起两个实例会互相看不见。1.6 起 SSO 进行中的登录状态已存数据库(重启不丢),但这不代表支持多实例。
 - 默认端口 `8090`;默认数据库是本地文件 H2,**仅供本地体验 / 测试**。
 - 首次访问控制台,完成初始化向导(创建组织和第一个管理员)。
 
@@ -342,7 +342,7 @@ docker run -d --name csap-team -p 8090:8090 \
 4. `create-tables=false` 时不会自动升级,启动失败并提示手工执行升级脚本。
 5. 版本之间如有表结构变更,会在对应版本的发布说明里提供增量脚本和步骤。
 
-**→ 1.6**:表版本从 `2` 升到 `3`,只新增十张表(发布记录 `csap_team_doc_snapshot`、`csap_team_diff_ignore`;细粒度权限 `csap_team_service_role`、`csap_team_api_acl`;单点登录 `csap_team_oidc_identity`、`csap_team_oidc_grant`;接口监控 `csap_team_metric_minute`、`csap_team_metric_hour`、`csap_team_metric_rule`、`csap_team_metric_alert`),不改已有的表。`create-tables=false` 时先备份,再由 DBA 执行 `META-INF/csap-team/schema/upgrade/3/{dialect}.sql`(源码仓库里在 `server/src/main/resources/META-INF/csap-team/schema/upgrade/3/`);从 1.0 直接升级要先执行 `upgrade/2/`,再执行 `upgrade/3/`。发布记录从升级后开始积累,每个服务第一次拉到的文档是基线。达梦、人大金仓的脚本未在真实库验证。
+**→ 1.6**:表版本从 `2` 升到 `3`,只新增十一张表(发布记录 `csap_team_doc_snapshot`、`csap_team_diff_ignore`;细粒度权限 `csap_team_service_role`、`csap_team_api_acl`;单点登录 `csap_team_oidc_identity`、`csap_team_oidc_grant`、`csap_team_oidc_state`;接口监控 `csap_team_metric_minute`、`csap_team_metric_hour`、`csap_team_metric_rule`、`csap_team_metric_alert`),不改已有的表。`create-tables=false` 时先备份,再由 DBA 执行 `META-INF/csap-team/schema/upgrade/3/{dialect}.sql`(源码仓库里在 `server/src/main/resources/META-INF/csap-team/schema/upgrade/3/`);从 1.0 直接升级要先执行 `upgrade/2/`,再执行 `upgrade/3/`。发布记录从升级后开始积累,每个服务第一次拉到的文档是基线。达梦、人大金仓的脚本未在真实库验证。
 
 **1.0 → 1.1** 的完整步骤、自动迁移内容、手工升级、审计导出格式变化和回退见 [升级指南](upgrade-1.1.md)。升级时 1.1 会给已有审计封存哈希链,审计很多时启动会多花一些时间。
 
