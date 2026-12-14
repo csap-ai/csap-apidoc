@@ -75,6 +75,13 @@ ginadapter.MountDevtools(r, devtools.MustNew(doc, devtools.Options{
 }))
 ```
 
+### 隐藏接口和分组
+
+`apidoc.Op(...).Hidden()` 隐藏一个接口,`apidoc.GroupInfo{Hidden: true}` 隐藏整个分组。**隐藏只影响文档**:文档 JSON、文档页、OpenAPI / Postman / JSON Schema 导出、Mock、DevTools 列表里都没有它,但返回字段过滤和请求校验照常生效。
+
+- 隐藏接口的规则仍从 YAML / 数据库等规则源读取;DevTools 列不出它,要改规则请改规则源,或先取消隐藏。
+- 从旧版本升级时注意:以前隐藏接口既不过滤也不校验。已经给它配过规则的,升级后会生效。
+
 ## 用法(标准库 net/http)
 
 ```go
@@ -194,6 +201,7 @@ defer reg.Close() // 发送注销并停止心跳
 | 接口状态、字段库、Mock、JSON Schema(1.4.0 起) | 同一份约定,见 [docs/STATUS.md](docs/STATUS.md)、[docs/FIELD-LIBRARY.md](docs/FIELD-LIBRARY.md)、[docs/MOCK.md](docs/MOCK.md) |
 | Redis 模式(1.4.0 起) | `strategy/redis`,键与脚本和 Java 约定一致,见 [docs/REDIS.md](docs/REDIS.md);YAML 导入 SQL / Redis 用 `strategy.Import`,见 [docs/IMPORT.md](docs/IMPORT.md) |
 | csap-validation | `validate` 包,默认关闭,另有观察模式 |
+| `@Api(hidden)`、`@ApiOperation(hidden)`:接口不扫描,返回过滤和按规则的请求校验也不生效 | `Hidden` 只影响文档,过滤和校验照常(Rust 版相同),见[隐藏接口和分组](#隐藏接口和分组) |
 | DevTools | 接口兼容,页面相同;新增修改记录和回滚 |
 
 ## 开发

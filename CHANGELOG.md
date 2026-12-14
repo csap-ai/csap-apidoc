@@ -65,6 +65,15 @@ are listed here.
 
 ### Changed
 
+- **Go (behavior change): hidden endpoints and groups are still filtered and validated.**
+  `Operation.Hidden()` and `GroupInfo{Hidden: true}` now only keep an endpoint out of the
+  documentation (document JSON, docs page, exports, mock, DevTools lists); response field
+  filtering and request validation apply to it as to any other endpoint, as in Rust. Before,
+  neither ran. If a hidden endpoint already has rules (or `required` tags), check them before
+  upgrading: fields outside the response whitelist are now removed, and with validation in
+  enforce mode invalid requests are now rejected. Java is unchanged: it does not scan hidden
+  endpoints.
+
 - **Team edition: database schema version 3** (ten new tables, no change to existing ones).
   It is applied at startup. With `csap.team.database.create-tables=false`, run
   `META-INF/csap-team/schema/upgrade/3/{dialect}.sql` first. The DM and KingbaseES scripts
